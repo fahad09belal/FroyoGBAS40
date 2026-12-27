@@ -1,16 +1,17 @@
 package com.froyo.gba;
 /** ARM7TDMI interpreter bring-up core; this is a subset, not a complete or cycle-accurate CPU. */
 public final class Arm7Cpu {
- private final GbaMemory mem; private final int[] r=new int[16]; private int cpsr,thumb,unsupported;
- public Arm7Cpu(GbaMemory m){mem=m;reset();}
+ private final GbaMemory mem; private final GbaBios bios; private final int[] r=new int[16]; private int cpsr,thumb,unsupported;
+ public Arm7Cpu(GbaMemory m){mem=m;bios=new GbaBios(m);reset();}
  public void reset(){for(int i=0;i<16;i++)r[i]=0;cpsr=0xd3;thumb=0;unsupported=0;r[15]=0x08000000;}
  public int register(int n){return r[n&15];} public int unsupportedCount(){return unsupported;}
  public void runInstructions(int count){for(int i=0;i<count;i++){if(thumb!=0)stepThumb();else stepArm();}}
  private boolean cond(int c){boolean n=(cpsr&0x80000000)!=0,z=(cpsr&0x40000000)!=0,cy=(cpsr&0x20000000)!=0,v=(cpsr&0x10000000)!=0;
  switch(c){case 0:return z;case 1:return !z;case 2:return cy;case 3:return !cy;case 4:return n;case 5:return !n;case 6:return v;case 7:return !v;case 8:return cy&&!z;case 9:return !cy||z;case 10:return n==v;case 11:return n!=v;case 12:return !z&&(n==v);case 13:return z||(n!=v);case 14:return true;default:return false;}}
  private void stepArm(){int pc=r[15],op=mem.read32(pc);r[15]=pc+4;if(!cond(op>>>28))return;
- if((op&0x0ffffff0)==0x012fff10){int t=r[op&15];thumb=t&1;r[15]=t&~1;return;}
- if((op&0x0e000000)==0x0a000000){int off=op&0xffffff;if((off&0x800000)!=0)off|=0xff000000;if((op&0x01000000)!=0)r[14]=r[15]+4;r[15]=r[15]+4+(off<<2);return;}
+ if((op&0x0ffffff0)==0x012fff10){int t=reg(op&15);thumb=t&1;r[15]=thumb!=0?(t&~1):(t&~3);return;}
+ if((op&0x0f000000)==0x0f000000){if(!bios.execute(op&255,r))unsupported++;return;}
+ if((op&0x0e000000)==0x0a000000){int off=op&0xffffff;if((off&0x800000)!=0)off|=0xff000000;if((op&0x01000000)!=0)r[14]=r[15];r[15]=r[15]+4+(off<<2);return;}
  if((op&0x0c000000)==0x04000000){loadStore(op);return;}
  if((op&0x0c000000)==0){int code=(op>>>21)&15,rn=(op>>>16)&15,rd=(op>>>12)&15,a=reg(rn),b=operand2(op),v=0;boolean wr=true;
  switch(code){case 0:v=a&b;break;case 1:v=a^b;break;case 2:v=a-b;break;case 3:v=b-a;break;case 4:v=a+b;break;case 5:v=a+b+((cpsr>>>29)&1);break;case 8:v=a&b;wr=false;break;case 9:v=a^b;wr=false;break;case 10:v=a-b;wr=false;break;case 11:v=a+b;wr=false;break;case 12:v=a|b;break;case 13:v=b;break;case 14:v=a&~b;break;case 15:v=~b;break;default:unsupported++;return;}
@@ -35,6 +36,7 @@ public final class Arm7Cpu {
  if((op&0xf800)==0x2800){int rd=(op>>>8)&7;setNZ(r[rd]-(op&255));return;}
  if((op&0xf800)==0x3000){int rd=(op>>>8)&7;r[rd]+=op&255;setNZ(r[rd]);return;}
  if((op&0xf800)==0x3800){int rd=(op>>>8)&7;r[rd]-=op&255;setNZ(r[rd]);return;}
- if((op&0xff00)==0x4700){int t=r[(op>>>3)&15];thumb=t&1;r[15]=t&~1;return;}
+ if((op&0xff00)==0x4700){int t=r[(op>>>3)&15];thumb=t&1;r[15]=thumb!=0?(t&~1):(t&~3);return;}
+ if((op&0xff00)==0xdf00){if(!bios.execute(op&255,r))unsupported++;return;}
  unsupported++;}
 }
