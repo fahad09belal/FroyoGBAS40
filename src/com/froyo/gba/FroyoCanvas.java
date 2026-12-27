@@ -183,7 +183,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     private void showDirectory(String url){
         FileConnection fc=null;
         browserAtRoots=false;browserDirectory=url;browserUrls.removeAllElements();browserDirectories.removeAllElements();
-        browserList=new List("Choose a .gba ROM",List.EXCLUSIVE);
+        browserList=new List("GBA ROMs and ZIP archives",List.EXCLUSIVE);
         try{
             fc=(FileConnection)Connector.open(url,Connector.READ);
             if(!fc.isDirectory())throw new Exception("Not a directory");
@@ -193,12 +193,12 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             while(entries.hasMoreElements()){
                 String name=(String)entries.nextElement();
                 boolean dir=name.endsWith("/");
-                if(!dir&&!isGbaRomName(name))continue;
+                if(!dir&&!isGbaRomName(name)&&!isZipArchiveName(name))continue;
                 String child=url+name;
                 browserList.append(name,null);browserUrls.addElement(child);browserDirectories.addElement(dir?Boolean.TRUE:Boolean.FALSE);
             }
             if(browserList.size()==0){
-                browserList.append("No .gba ROM files in this folder",null);
+                browserList.append("No .gba or .zip files in this folder",null);
                 browserUrls.addElement(null);browserDirectories.addElement(Boolean.FALSE);
             }
             browserList.setCommandListener(this);
@@ -236,7 +236,16 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                 if(url==null)showStorageRoots();else showDirectory(url);
                 return;
             }
-            if(!isGbaRomName(browserList.getString(index))||url==null){
+            String selectedName=browserList.getString(index);
+            if(url==null){
+                showBrowserMessage("Choose a ROM file");
+                return;
+            }
+            if(isZipArchiveName(selectedName)){
+                showBrowserMessage("ZIP archive found: extract the .gba file first. ZIP launching is not implemented yet.");
+                return;
+            }
+            if(!isGbaRomName(selectedName)){
                 showBrowserMessage("Choose a .gba ROM file");
                 return;
             }
@@ -261,6 +270,9 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     }
     private boolean isGbaRomName(String name){
         return name!=null&&name.length()>=4&&name.toLowerCase().endsWith(".gba");
+    }
+    private boolean isZipArchiveName(String name){
+        return name!=null&&name.length()>=4&&name.toLowerCase().endsWith(".zip");
     }
     private void showBrowserMessage(String message){
         Alert alert=new Alert("FroyoGBA",message,null,AlertType.INFO);
