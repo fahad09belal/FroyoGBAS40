@@ -77,6 +77,8 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             g.setColor(0xffffff);g.drawString("FroyoGBA",4,2,Graphics.LEFT|Graphics.TOP);
             if(showFps)g.drawString("FPS "+profiler.framesPerSecond(),4,18,Graphics.LEFT|Graphics.TOP);
             g.setColor(0xffcc55);g.drawString("0: Menu",w-4,h-4,Graphics.RIGHT|Graphics.BOTTOM);
+            g.setColor(0xffffff);g.drawString("ROM "+machine.romSize()+" B",4,34,Graphics.LEFT|Graphics.TOP);
+            g.drawString("CPU unsupported: "+machine.unsupportedInstructions(),4,50,Graphics.LEFT|Graphics.TOP);
             return;
         }
         g.setColor(0x242b38);g.fillRect(0,0,w,35);
@@ -219,7 +221,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                 else{String p=parentUrl(browserDirectory);if(p==null)showStorageRoots();else showDirectory(p);}
                 return;
             }
-            if(c!=List.SELECT_COMMAND && c!=openBrowserCommand && c.getCommandType()!=Command.ITEM)return;
+            if(c!=List.SELECT_COMMAND && c!=openBrowserCommand && c.getCommandType()!=Command.ITEM && c.getCommandType()!=Command.OK)return;
             int index=browserList.getSelectedIndex();
             if(index<0||index>=browserUrls.size())return;
             String url=(String)browserUrls.elementAt(index);
@@ -231,7 +233,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                     status="Loaded: "+url.substring(url.lastIndexOf('/')+1);
                     screen=GAME;paused=false;
                     Display.getDisplay(owner).setCurrent(this);
-                    synchronized(this){notifyAll();}
+                    synchronized(this){if(loopThread==null){running=true;loopThread=new Thread(this);loopThread.start();}notifyAll();}
                     repaint();
                 }catch(Throwable e){
                     status="ROM load failed: "+e.toString();
