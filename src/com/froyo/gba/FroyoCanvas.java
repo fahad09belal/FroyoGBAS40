@@ -100,8 +100,9 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     protected void keyPressed(int key){
         if(screen==ASSIGN&&waitingForKey){keyCodes[assignIndex]=key;KeyMapStore.save(keyCodes);waitingForKey=false;status=BUTTON_NAMES[assignIndex]+" assigned";repaint();return;}
         if(screen==GAME){
-            if(key=='0'||key==KEY_POUND){saveIfPossible();screen=MENU;menuIndex=0;repaint();return;}
-            int mask=maskForKey(key);if(mask!=0)machine.input().press(mask);return;
+            int mask=maskForKey(key);
+            if((key=='0'||key==KEY_POUND)&&mask==0){saveIfPossible();screen=MENU;menuIndex=0;repaint();return;}
+            if(mask!=0)machine.input().press(mask);return;
         }
         int action=getGameAction(key);
         if(screen==MENU){
@@ -123,7 +124,13 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
         repaint();
     }
     protected void keyReleased(int key){if(screen==GAME){int mask=maskForKey(key);if(mask!=0)machine.input().release(mask);}}
-    private int maskForKey(int key){for(int i=0;i<keyCodes.length;i++)if(keyCodes[i]!=0&&keyCodes[i]==key)return MASKS[i];return 0;}
+    private int maskForKey(int key){
+        for(int i=0;i<keyCodes.length;i++)if(keyCodes[i]!=0&&keyCodes[i]==key)return MASKS[i];
+        int action=getGameAction(key);
+        if(action==LEFT)return GbaInput.LEFT;if(action==RIGHT)return GbaInput.RIGHT;
+        if(action==UP)return GbaInput.UP;if(action==DOWN)return GbaInput.DOWN;
+        return 0;
+    }
     private void activateMenu(){
         if(menuIndex==0){if(machine.isLoaded()){screen=GAME;paused=false;status="Resumed";}else status="Load a game first";}
         else if(menuIndex==1)showLoadPrompt();
