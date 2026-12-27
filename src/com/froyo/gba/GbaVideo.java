@@ -9,7 +9,7 @@ public final class GbaVideo {
  public static final int WIDTH=240,HEIGHT=160;
  private final GbaMemory mem;
  private final int[] pixels=new int[WIDTH*HEIGHT];
- private final int[] top=new int[WIDTH], second=new int[WIDTH], topLayer=new int[WIDTH], secondLayer=new int[WIDTH];
+ private final int[] top=new int[WIDTH*HEIGHT], second=new int[WIDTH*HEIGHT], topLayer=new int[WIDTH*HEIGHT], secondLayer=new int[WIDTH*HEIGHT];
  private int dispcnt,mode;
  private static final int[] SIZE_W={8,16,32,64};
  private static final int[] OBJ_W={16,32,32,64},OBJ_H={8,8,16,32};
