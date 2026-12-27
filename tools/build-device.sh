@@ -15,5 +15,10 @@ find src/com -name '*.java' > build/device/sources.txt
 "$JAVAC" -source 1.3 -target 1.1 -bootclasspath "$CLDC:$MIDP" -d build/device/classes @build/device/sources.txt
 "$PREVERIFY" -classpath "$CLDC:$MIDP" -d build/device/preverified build/device/classes
 "$JAR" cfm build/device/FroyoGBA.jar META-INF/MANIFEST.MF -C build/device/preverified .
+if [ -f resources/game.gba ]; then cp resources/game.gba build/device/preverified/game.gba; fi
 cp FroyoGBA.jad build/device/FroyoGBA.jad
+sed '/^MIDlet-Jar-Size:/d' build/device/FroyoGBA.jad > build/device/FroyoGBA.jad.tmp
+mv build/device/FroyoGBA.jad.tmp build/device/FroyoGBA.jad
+SIZE=$(wc -c < build/device/FroyoGBA.jar | tr -d ' ')
+printf 'MIDlet-Jar-URL: FroyoGBA.jar\nMIDlet-Jar-Size: %s\n' "$SIZE" >> build/device/FroyoGBA.jad
 echo "Device-targeted JAR created at build/device/FroyoGBA.jar"
