@@ -3,8 +3,8 @@ package com.froyo.gba;
 public final class Arm7Cpu {
  private final GbaMemory mem; private final GbaBios bios; private final int[] r=new int[16]; private int cpsr,thumb,unsupported;
  public Arm7Cpu(GbaMemory m){mem=m;bios=new GbaBios(m);reset();}
- public void reset(){for(int i=0;i<16;i++)r[i]=0;cpsr=0xd3;thumb=0;unsupported=0;r[15]=0x08000000;}
- public int register(int n){return r[n&15];} public int unsupportedCount(){return unsupported;}
+ public void reset(){cpsr=0x1f;thumb=0;unsupported=0;bios.initialize(r);}
+ public int register(int n){return r[n&15];} public int cpsr(){return cpsr;} public int unsupportedCount(){return unsupported;}
  public void runInstructions(int count){for(int i=0;i<count;i++){if(thumb!=0)stepThumb();else stepArm();}}
  private boolean cond(int c){boolean n=(cpsr&0x80000000)!=0,z=(cpsr&0x40000000)!=0,cy=(cpsr&0x20000000)!=0,v=(cpsr&0x10000000)!=0;
  switch(c){case 0:return z;case 1:return !z;case 2:return cy;case 3:return !cy;case 4:return n;case 5:return !n;case 6:return v;case 7:return !v;case 8:return cy&&!z;case 9:return !cy||z;case 10:return n==v;case 11:return n!=v;case 12:return !z&&(n==v);case 13:return z||(n!=v);case 14:return true;default:return false;}}
