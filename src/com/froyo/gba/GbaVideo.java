@@ -44,8 +44,8 @@ public final class GbaVideo {
  private int windowMask(int x,int y){
   if((dispcnt&0xe000)==0)return 0x3f;
   int w0=0x3f,w1=0x3f,out=0x3f;
-  if((dispcnt&0x2000)!=0&&insideWindow(x,y,0x040,0x044)){int v=mem.readIo16(0x48);return v&0x3f;}
-  if((dispcnt&0x4000)!=0&&insideWindow(x,y,0x042,0x046)){int v=mem.readIo16(0x4a);return v&0x3f;}
+  if((dispcnt&0x2000)!=0&&insideWindow(x,y,0x044,0x040)){int v=mem.readIo16(0x48);return v&0x3f;}
+  if((dispcnt&0x4000)!=0&&insideWindow(x,y,0x046,0x042)){int v=mem.readIo16(0x4a);return v&0x3f;}
   if((dispcnt&0x8000)!=0){int v=mem.readIo16(0x4c);out=v&0x3f;}
   return out;
  }
