@@ -1,67 +1,172 @@
 package com.froyo.gba;
 
-import javax.microedition.lcdui.Canvas;
-import javax.microedition.lcdui.Graphics;
+import java.io.InputStream;
+import javax.microedition.io.Connector;
+import javax.microedition.io.InputConnection;
+import javax.microedition.io.Connection;
+import javax.microedition.lcdui.*;
+import javax.microedition.midlet.MIDlet;
 
-/** Speed-first phone display, keypad adapter and emulation loop. */
-public final class FroyoCanvas extends Canvas implements Runnable {
+/** Menu, ROM loader, configurable keypad and game screen for MIDP 2.0. */
+public final class FroyoCanvas extends Canvas implements Runnable, CommandListener {
+    private static final int MENU=0, GAME=1, SETTINGS=2, ASSIGN=3, HELP=4;
+    private static final String[] MENU_ITEMS={"Start / Resume","Load Game","Settings","Instructions","Exit"};
+    private static final String[] SET_ITEMS={"Display: ","Sound: ","Assign buttons","Back"};
+    private static final String[] BUTTON_NAMES={"Left","Right","Up","Down","A","B","Start","Select","L","R"};
+    private static final int[] MASKS={GbaInput.LEFT,GbaInput.RIGHT,GbaInput.UP,GbaInput.DOWN,GbaInput.A,GbaInput.B,GbaInput.START,GbaInput.SELECT,GbaInput.L,GbaInput.R};
+    private final MIDlet owner;
     private final GbaMachine machine;
     private final GbaProfiler profiler=new GbaProfiler();
+    private final int[] keyCodes=new int[10];
     private Thread loopThread;
     private volatile boolean running, paused;
     private int[] phonePixels=new int[128*160];
-    private int frameCounter;
-    public FroyoCanvas(GbaMachine gba) { machine=gba;setFullScreenMode(true); }
+    private int frameCounter, screen=MENU, menuIndex, settingsIndex, assignIndex=-1;
+    private boolean showFps=true, soundEnabled=false, waitingForKey=false;
+    private String status="Ready";
+    private TextBox pathBox;
+    private final Command loadCommand=new Command("Load",Command.OK,1);
+    private final Command cancelCommand=new Command("Cancel",Command.BACK,2);
+
+    public FroyoCanvas(MIDlet midlet,GbaMachine gba) {
+        owner=midlet; machine=gba; setFullScreenMode(true); KeyMapStore.load(keyCodes);
+    }
     public synchronized void start() {
         if(loopThread==null){running=true;paused=false;loopThread=new Thread(this);loopThread.start();}
         else{paused=false;notifyAll();}
     }
-    public synchronized void pause(){paused=true;}
-    public synchronized void shutdown(){running=false;paused=false;notifyAll();loopThread=null;}
+    public synchronized void pause(){paused=true;saveIfPossible();}
+    public synchronized void shutdown(){running=false;paused=false;notifyAll();loopThread=null;saveIfPossible();}
+    private void saveIfPossible(){if(machine.isLoaded())GbaSaveStore.save(machine);}
     public void run(){
         while(running){
-            long frameStart=System.currentTimeMillis();
-            if(paused){synchronized(this){try{wait(100);}catch(InterruptedException e){}}continue;}
-            boolean drawFrame=(frameCounter&1)==0;
-            if(machine.isLoaded()){
-                int[] source=machine.step(drawFrame);
-                if(drawFrame&&source!=null){
-                    int w=getWidth(),h=getHeight();
-                    if(w>0&&h>0){
-                        int outW=w<128?w:128,outH=h<160?h:160;
-                        if(phonePixels.length!=outW*outH)phonePixels=new int[outW*outH];
-                        for(int y=0;y<outH;y++){int sy=y*160/outH;for(int x=0;x<outW;x++)phonePixels[y*outW+x]=source[sy*240+(x*240/outW)];}
-                    }
+            long start=System.currentTimeMillis();
+            if(paused||screen!=GAME||!machine.isLoaded()){
+                synchronized(this){try{wait(100);}catch(InterruptedException e){}}
+                continue;
+            }
+            boolean draw=(frameCounter&1)==0;
+            int[] source=machine.step(draw);
+            if(draw&&source!=null){
+                int w=getWidth(),h=getHeight(),outW=w<128?w:128,outH=h<160?h:160;
+                if(outW>0&&outH>0){
+                    if(phonePixels.length!=outW*outH)phonePixels=new int[outW*outH];
+                    for(int y=0;y<outH;y++){int sy=y*160/outH;for(int x=0;x<outW;x++)phonePixels[y*outW+x]=source[sy*240+(x*240/outW)];}
                 }
             }
             frameCounter++;
-            if(drawFrame){long elapsed=System.currentTimeMillis()-frameStart;profiler.recordFrame(elapsed);repaint();serviceRepaints();}
-            long elapsed=System.currentTimeMillis()-frameStart,delay=17-elapsed;
+            if(draw){profiler.recordFrame(System.currentTimeMillis()-start);repaint();serviceRepaints();}
+            long delay=17-(System.currentTimeMillis()-start);
             if(delay>0)try{Thread.sleep(delay);}catch(InterruptedException e){}
         }
     }
     protected void paint(Graphics g){
-        int w=getWidth(),h=getHeight();g.setColor(0);g.fillRect(0,0,w,h);
-        if(machine.isLoaded()){
+        int w=getWidth(),h=getHeight();g.setColor(0x10131a);g.fillRect(0,0,w,h);
+        if(screen==GAME&&machine.isLoaded()){
             int dw=w<128?w:128,dh=h<160?h:160;
             if(phonePixels.length>=dw*dh)g.drawRGB(phonePixels,0,dw,(w-dw)/2,(h-dh)/2,dw,dh,false);
-            g.setColor(0xffffff);g.drawString("FroyoGBA",2,2,Graphics.LEFT|Graphics.TOP);
-            g.drawString("FPS "+profiler.framesPerSecond()+" U"+machine.unsupportedInstructions(),2,18,Graphics.LEFT|Graphics.TOP);
-        }else{
-            g.setColor(0xffffff);g.drawString("FroyoGBA S40",w/2,h/2-18,Graphics.HCENTER|Graphics.TOP);
-            g.drawString("No game loaded",w/2,h/2+2,Graphics.HCENTER|Graphics.TOP);
-            g.drawString("ROM loader: next stage",w/2,h/2+20,Graphics.HCENTER|Graphics.TOP);
+            g.setColor(0xffffff);g.drawString("FroyoGBA",4,2,Graphics.LEFT|Graphics.TOP);
+            if(showFps)g.drawString("FPS "+profiler.framesPerSecond(),4,18,Graphics.LEFT|Graphics.TOP);
+            g.setColor(0xffcc55);g.drawString("0: Menu",w-4,h-4,Graphics.RIGHT|Graphics.BOTTOM);
+            return;
         }
+        g.setColor(0x242b38);g.fillRect(0,0,w,35);
+        g.setColor(0xffffff);g.drawString("FroyoGBA S40",8,8,Graphics.LEFT|Graphics.TOP);
+        g.setColor(0x9daecc);g.drawString(screen==MENU?"MAIN MENU":screen==SETTINGS?"SETTINGS":screen==ASSIGN?"ASSIGN BUTTONS":"INSTRUCTIONS",8,43,Graphics.LEFT|Graphics.TOP);
+        if(screen==MENU){
+            for(int i=0;i<MENU_ITEMS.length;i++)drawItem(g,w,72+i*29,MENU_ITEMS[i],i==menuIndex);
+            g.setColor(0x9daecc);g.drawString(machine.isLoaded()?"Game: loaded ("+machine.romSize()+" bytes)":"No game loaded",8,h-38,Graphics.LEFT|Graphics.TOP);
+            g.drawString(status,8,h-20,Graphics.LEFT|Graphics.TOP);
+        }else if(screen==SETTINGS){
+            for(int i=0;i<SET_ITEMS.length;i++){String s=SET_ITEMS[i];if(i==0)s+=showFps?"On":"Off";if(i==1)s+=soundEnabled?"On":"Off";drawItem(g,w,78+i*34,s,i==settingsIndex);}
+        }else if(screen==ASSIGN){
+            g.setColor(0xffffff);g.drawString(waitingForKey?"Press the key for:":"Choose a GBA control",8,70,Graphics.LEFT|Graphics.TOP);
+            for(int i=0;i<BUTTON_NAMES.length;i++){
+                String s=BUTTON_NAMES[i]+": "+(keyCodes[i]==0?"Not assigned":keyLabel(keyCodes[i]));
+                drawItem(g,w,96+i*22,s,i==assignIndex);
+            }
+            if(waitingForKey){g.setColor(0xffcc55);g.drawString("Press a phone key now",8,h-24,Graphics.LEFT|Graphics.TOP);}
+        }else{
+            String[] lines={"D-pad / assigned keys move the game.","A and B are separate configurable keys.","Start and Select can be assigned too.","L and R shoulder buttons are supported.","Load Game accepts a file:/// URL.","Choose a .gba file from phone storage.","Storage permission is requested by Java ME.","SRAM saves automatically to app storage.","Use 0 / Back to return to the menu."};
+            for(int i=0;i<lines.length;i++){g.setColor(0xffffff);g.drawString(lines[i],8,72+i*19,Graphics.LEFT|Graphics.TOP);}
+        }
+        g.setColor(0xbac5d8);g.drawString("5/8: Select   2/8: Back",8,h-20,Graphics.LEFT|Graphics.BOTTOM);
     }
-    private int keyMask(int keyCode){
-        int action=getGameAction(keyCode);
-        if(action==LEFT)return GbaInput.LEFT;if(action==RIGHT)return GbaInput.RIGHT;
-        if(action==UP)return GbaInput.UP;if(action==DOWN)return GbaInput.DOWN;
-        if(action==FIRE)return GbaInput.A;
-        if(keyCode=='5')return GbaInput.B;if(keyCode=='1')return GbaInput.SELECT;
-        if(keyCode=='3')return GbaInput.START;if(keyCode=='7')return GbaInput.L;
-        if(keyCode=='9')return GbaInput.R;return 0;
+    private void drawItem(Graphics g,int w,int y,String label,boolean selected){
+        if(selected){g.setColor(0x345b91);g.fillRoundRect(4,y-3,w-8,25,5,5);}
+        g.setColor(selected?0xffffff:0xd6deeb);g.drawString(label,12,y,Graphics.LEFT|Graphics.TOP);
     }
-    protected void keyPressed(int keyCode){int mask=keyMask(keyCode);if(mask!=0)machine.input().press(mask);}
-    protected void keyReleased(int keyCode){int mask=keyMask(keyCode);if(mask!=0)machine.input().release(mask);}
+    private String keyLabel(int key){return key>=32&&key<=126?String.valueOf((char)key):String.valueOf(key);}
+    protected void keyPressed(int key){
+        if(screen==ASSIGN&&waitingForKey){keyCodes[assignIndex]=key;KeyMapStore.save(keyCodes);waitingForKey=false;status=BUTTON_NAMES[assignIndex]+" assigned";repaint();return;}
+        if(screen==GAME){
+            if(key=='0'||key==KEY_POUND){saveIfPossible();screen=MENU;menuIndex=0;repaint();return;}
+            int mask=maskForKey(key);if(mask!=0)machine.input().press(mask);return;
+        }
+        int action=getGameAction(key);
+        if(screen==MENU){
+            if(action==UP||key==KEY_NUM2)menuIndex=(menuIndex+MENU_ITEMS.length-1)%MENU_ITEMS.length;
+            else if(action==DOWN||key==KEY_NUM8)menuIndex=(menuIndex+1)%MENU_ITEMS.length;
+            else if(action==FIRE||key==KEY_NUM5||key==KEY_NUM8+100)activateMenu();
+            else if(key==KEY_NUM0||key==KEY_POUND)menuIndex=4;
+        }else if(screen==SETTINGS){
+            if(action==UP||key==KEY_NUM2)settingsIndex=(settingsIndex+SET_ITEMS.length-1)%SET_ITEMS.length;
+            else if(action==DOWN||key==KEY_NUM8)settingsIndex=(settingsIndex+1)%SET_ITEMS.length;
+            else if(action==FIRE||key==KEY_NUM5)activateSetting();
+            else if(key==KEY_NUM0||key==KEY_POUND){screen=MENU;}
+        }else if(screen==ASSIGN){
+            if(action==UP||key==KEY_NUM2)assignIndex=(assignIndex+BUTTON_NAMES.length-1)%BUTTON_NAMES.length;
+            else if(action==DOWN||key==KEY_NUM8)assignIndex=(assignIndex+1)%BUTTON_NAMES.length;
+            else if(action==FIRE||key==KEY_NUM5){waitingForKey=true;}
+            else if(key==KEY_NUM0||key==KEY_POUND){screen=SETTINGS;waitingForKey=false;}
+        }else if(screen==HELP&&(key==KEY_NUM0||key==KEY_POUND||action==FIRE)){screen=MENU;}
+        repaint();
+    }
+    protected void keyReleased(int key){if(screen==GAME){int mask=maskForKey(key);if(mask!=0)machine.input().release(mask);}}
+    private int maskForKey(int key){for(int i=0;i<keyCodes.length;i++)if(keyCodes[i]!=0&&keyCodes[i]==key)return MASKS[i];return 0;}
+    private void activateMenu(){
+        if(menuIndex==0){if(machine.isLoaded()){screen=GAME;paused=false;status="Resumed";}else status="Load a game first";}
+        else if(menuIndex==1)showLoadPrompt();
+        else if(menuIndex==2){screen=SETTINGS;settingsIndex=0;}
+        else if(menuIndex==3)screen=HELP;
+        else{saveIfPossible();owner.notifyDestroyed();}
+        repaint();
+    }
+    private void activateSetting(){
+        if(settingsIndex==0)showFps=!showFps;
+        else if(settingsIndex==1)soundEnabled=!soundEnabled;
+        else if(settingsIndex==2){screen=ASSIGN;assignIndex=0;}
+        else screen=MENU;
+        repaint();
+    }
+    private void showLoadPrompt(){
+        pathBox=new TextBox("Load GBA ROM","file:///E:/game.gba",160,TextField.URL);
+        pathBox.addCommand(loadCommand);pathBox.addCommand(cancelCommand);pathBox.setCommandListener(this);
+        Display.getDisplay(owner).setCurrent(pathBox);
+    }
+    public void commandAction(Command c,Displayable d){
+        if(c==loadCommand){
+            String path=pathBox.getString();Display.getDisplay(owner).setCurrent(this);
+            try{loadRom(path);status="Game loaded";screen=GAME;paused=false;}
+            catch(Exception e){status="Load failed: "+e.toString();screen=MENU;}
+        }else{Display.getDisplay(owner).setCurrent(this);screen=MENU;}
+        repaint();
+    }
+    private void loadRom(String path)throws Exception{
+        if(path==null||path.length()==0)throw new Exception("Enter a file URL");
+        Connection c=null;InputStream in=null;
+        try{
+            c=Connector.open(path,Connector.READ);
+            if(!(c instanceof InputConnection))throw new Exception("Not a readable file");
+            in=((InputConnection)c).openInputStream();
+            byte[] data=new byte[256*1024];int used=0,n;
+            while((n=in.read(data,used,data.length-used))!=-1){
+                used+=n;
+                if(used==data.length){if(data.length>=8*1024*1024)throw new Exception("ROM exceeds 8 MiB");byte[] bigger=new byte[data.length*2];System.arraycopy(data,0,bigger,0,used);data=bigger;}
+            }
+            if(used<192)throw new Exception("Invalid or short GBA ROM");
+            byte[] rom=new byte[used];System.arraycopy(data,0,rom,0,used);
+            machine.loadRom(rom);GbaSaveStore.load(machine);
+        }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(c!=null)try{c.close();}catch(Exception ignored){}}
+    }
 }
