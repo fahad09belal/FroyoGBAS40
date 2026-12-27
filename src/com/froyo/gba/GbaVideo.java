@@ -23,6 +23,7 @@ public final class GbaVideo {
  }
  private void textBg0(){setupBg();int backdrop=color(mem.readPalette16(0));for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){int index=bgIndexAt(x,y);pixels[y*WIDTH+x]=index==0?backdrop:color(mem.readPalette16(index<<1));}}
  private void drawObjects(){
+  if((dispcnt&0x1000)==0)return;
   int bgPriority=bg0Enabled?(bg0cnt&3):4;
   for(int priority=3;priority>=0;priority--)for(int n=127;n>=0;n--){
    int base=n*8,a0=mem.readOam16(base),a1=mem.readOam16(base+2),a2=mem.readOam16(base+4);
