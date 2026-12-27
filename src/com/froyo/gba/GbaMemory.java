@@ -40,6 +40,14 @@ public final class GbaMemory {
  public void write32(int a,int v){write16(a,v);write16(a+2,v>>>16);}
  public int readIo16(int o){return read16(IO+o);} public void writeIo16(int o,int v){write16(IO+o,v);} public void setIo16(int o,int v){io[o]=(byte)v;io[o+1]=(byte)(v>>>8);}
  public int readPalette16(int o){return read16(PALETTE+o);} public int readVram16(int o){return read16(VRAM+o);} public int readOam16(int o){return read16(OAM+o);}
+ public void resetMemory(int flags){
+  if((flags&1)!=0)clear(ewram);
+  if((flags&2)!=0)clear(iwram);
+  if((flags&4)!=0)clear(palette);
+  if((flags&8)!=0)clear(vram);
+  if((flags&16)!=0)clear(oam);
+ }
+ private void clear(byte[] data){for(int i=0;i<data.length;i++)data[i]=0;}
  public void copySram(byte[] out){if(out==null||out.length<sram.length)throw new IllegalArgumentException("SRAM buffer too small");System.arraycopy(sram,0,out,0,sram.length);}
  public void loadSram(byte[] in){if(in==null)throw new IllegalArgumentException("SRAM data missing");System.arraycopy(in,0,sram,0,in.length<sram.length?in.length:sram.length);}
  private int vramOffset(int a){int o=(a-0x06000000)&0x1ffff;if(o>=0x18000)o-=0x8000;return o%vram.length;}
