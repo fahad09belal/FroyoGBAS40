@@ -32,7 +32,7 @@ public final class GbaVideo {
     if((win&(1<<bg))==0||(dispcnt&(0x100<<bg))==0)continue;
     if((mode==0)||(mode==1&&bg<2)||(mode==1&&bg==2)||(mode==2&&bg>=2)){
      int c=bg==2&&mode>=1?affinePixel(bg,x,y):((bg==3&&mode==2)?affinePixel(bg,x,y):textPixel(bg,x,y));
-     if(c>=0){int p=mem.readIo16(8+bg*2)&3;if(p<prio||(p==prio&&bg<layer)){secondColor=best;secondPrio=prio;secondId=layer;best=c;prio=p;layer=bg;}else if(p<secondPrio){secondColor=c;secondPrio=p;secondId=bg;}}
+     if(c!=-1){int p=mem.readIo16(8+bg*2)&3;if(p<prio||(p==prio&&bg<layer)){secondColor=best;secondPrio=prio;secondId=layer;best=c;prio=p;layer=bg;}else if(p<secondPrio){secondColor=c;secondPrio=p;secondId=bg;}}
     }
    }
    int obj=objPixel(x,y,win);
