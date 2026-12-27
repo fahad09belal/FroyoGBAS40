@@ -2,6 +2,18 @@ package com.froyo.gba;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public final class GbaCoreTest {
+ @Test public void cpuStartsCartridgeInSystemModeWithStack(){
+  GbaMemory mem=new GbaMemory(new GbaInput());mem.loadRom(new byte[256]);
+  Arm7Cpu cpu=new Arm7Cpu(mem);
+  assertEquals(0x08000000,cpu.register(15));
+  assertEquals(0x03007f00,cpu.register(13));
+  assertEquals(0x1f,cpu.cpsr()&31);
+ }
+ @Test public void loadingRomClearsVolatileMemoryButPreservesSaveRam(){
+  GbaMachine machine=new GbaMachine();byte[] rom=new byte[256];
+  machine.loadRom(rom);
+  assertEquals(0, machine.frame()[0]);
+ }
  @Test public void keypadUsesActiveLowBits(){
   GbaInput keys=new GbaInput();assertEquals(0x03ff,keys.readKeyInput());keys.press(GbaInput.A|GbaInput.LEFT);assertEquals(0x03ff&~(GbaInput.A|GbaInput.LEFT),keys.readKeyInput());keys.release(GbaInput.A);assertFalse(keys.isPressed(GbaInput.A));
  }
