@@ -28,7 +28,15 @@ public final class GbaMemory {
   else if(a>=0x0e000000&&a<0x10000000)sram[(a-0x0e000000)&32767]=(byte)v;
   // GBA ignores byte writes to OAM.
  }
- public void write16(int a,int v){int ad=a&0x0fffffff;if(ad>=0x04000000&&ad<0x04000400){int o=ad-0x04000000;if(o==0x202){io[o]=(byte)((io[o]&255)&~v);io[o+1]=(byte)((io[o+1]&255)&~(v>>>8));}else if(o!=0x130&&o!=0x131){io[o]=(byte)v;io[o+1]=(byte)(v>>>8);}return;}write8(a,v);write8(a+1,v>>>8);}
+ public void write16(int a,int v){int ad=a&0x0fffffff;
+  if(ad>=0x02000000&&ad<0x03000000){int o=(ad-0x02000000)&0x3ffff;ewram[o]=(byte)v;ewram[(o+1)&0x3ffff]=(byte)(v>>>8);return;}
+  if(ad>=0x03000000&&ad<0x04000000){int o=(ad-0x03000000)&0x7fff;iwram[o]=(byte)v;iwram[(o+1)&0x7fff]=(byte)(v>>>8);return;}
+  if(ad>=0x04000000&&ad<0x04000400){int o=ad-0x04000000;if(o==0x202){io[o]=(byte)((io[o]&255)&~v);io[o+1]=(byte)((io[o+1]&255)&~(v>>>8));}else if(o==4){io[o]=(byte)((io[o]&7)|(v&0xf8));io[o+1]=(byte)(v>>>8);}else if(o!=6&&o!=0x130&&o!=0x131){io[o]=(byte)v;io[o+1]=(byte)(v>>>8);}return;}
+  if(ad>=0x05000000&&ad<0x06000000){int o=(ad-0x05000000)&1023;palette[o]=(byte)v;palette[(o+1)&1023]=(byte)(v>>>8);return;}
+  if(ad>=0x06000000&&ad<0x07000000){int o=vramOffset(ad);vram[o]=(byte)v;vram[(o+1)%vram.length]=(byte)(v>>>8);return;}
+  if(ad>=0x07000000&&ad<0x08000000){int o=(ad-0x07000000)&1023;oam[o]=(byte)v;oam[(o+1)&1023]=(byte)(v>>>8);return;}
+  if(ad>=0x0e000000&&ad<0x10000000){int o=(ad-0x0e000000)&32767;sram[o]=(byte)v;sram[(o+1)&32767]=(byte)(v>>>8);}
+ }
  public void write32(int a,int v){write16(a,v);write16(a+2,v>>>16);}
  public int readIo16(int o){return read16(IO+o);} public void writeIo16(int o,int v){write16(IO+o,v);} public void setIo16(int o,int v){io[o]=(byte)v;io[o+1]=(byte)(v>>>8);}
  public int readPalette16(int o){return read16(PALETTE+o);} public int readVram16(int o){return read16(VRAM+o);} public int readOam16(int o){return read16(OAM+o);}
