@@ -15,6 +15,8 @@ public final class GbaMachine {
  public int[] step(boolean render){if(!loaded)return render?video.renderFrame():null;cpu.runInstructions(12000);timing.advanceCycles(48000);return render?video.renderFrame():null;}
  public int romSize(){return memory.romSize();}
  public int unsupportedInstructions(){return cpu.unsupportedCount();}
+ public boolean hasSramSave(){return memory.detectSaveType()==1;}
+ public String saveKey(){return memory.cartridgeKey();}
  public void exportSram(byte[] out){memory.copySram(out);}
  public void importSram(byte[] in){memory.loadSram(in);}
 }
