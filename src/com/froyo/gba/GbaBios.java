@@ -6,7 +6,8 @@ public final class GbaBios {
  public GbaBios(GbaMemory m){mem=m;}
  public boolean execute(int swi,int[] r){
   switch(swi&255){
-   case 0x02: case 0x03: return true; // HALT/STOP are idle placeholders.
+   case 0x01: mem.resetMemory(r[0]); return true;
+   case 0x02: case 0x03: return true; // HALT/STOP are currently non-blocking placeholders.
    case 0x04: case 0x05: {int mask=swi==5?1:r[1];mem.writeIo16(0x202,mask);return true;}
    case 0x06: case 0x07: {
     int a=swi==7?r[1]:r[0],b=swi==7?r[0]:r[1];if(b==0){r[0]=a>=0?0x7fffffff:0x80000000;r[1]=a;}
