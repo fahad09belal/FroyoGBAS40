@@ -1,0 +1,7 @@
+Manifest-Version: 1.0
+MIDlet-Name: FroyoGBA S40
+MIDlet-Vendor: Froyo
+MIDlet-Version: 0.1.0
+MIDlet-1: FroyoGBA S40, , com.froyo.gba.FroyoGBAMidlet
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1
