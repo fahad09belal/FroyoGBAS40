@@ -34,7 +34,7 @@ public final class GbaTiming {
   if(line==compare){ds|=4;if((ds&0x20)!=0)raiseIrq(2);}
   mem.setIo16(4,ds);
  }
- private void raiseIrq(int bit){mem.setIo16(0x202,mem.readIo16(0x202)|(1<<bit));if((mem.readIo16(0x200)&(1<<bit))!=0&&(mem.readIo16(0x208)&1)!=0)mem.setIo16(0x300,1);}
+ private void raiseIrq(int bit){mem.setIo16(0x202,mem.readIo16(0x202)|(1<<bit));}
  private void tickTimers(int cycles){int[] div={1,64,256,1024};for(int i=0;i<4;i++){
   int ctl=mem.readIo16(0x102+i*4);if((ctl&0x80)==0){timerStarted[i]=false;continue;}
   if(!timerStarted[i]){timer[i]=mem.readIo16(0x100+i*4);prescale[i]=0;timerStarted[i]=true;}
