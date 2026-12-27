@@ -30,7 +30,7 @@ public final class GbaMemory {
  }
  public void write16(int a,int v){int ad=a&0x0fffffff;if(ad>=0x04000000&&ad<0x04000400){int o=ad-0x04000000;if(o==0x202){io[o]=(byte)((io[o]&255)&~v);io[o+1]=(byte)((io[o+1]&255)&~(v>>>8));}else if(o!=0x130&&o!=0x131){io[o]=(byte)v;io[o+1]=(byte)(v>>>8);}return;}write8(a,v);write8(a+1,v>>>8);}
  public void write32(int a,int v){write16(a,v);write16(a+2,v>>>16);}
- public int readIo16(int o){return read16(IO+o);} public void writeIo16(int o,int v){write16(IO+o,v);}
+ public int readIo16(int o){return read16(IO+o);} public void writeIo16(int o,int v){write16(IO+o,v);} public void setIo16(int o,int v){io[o]=(byte)v;io[o+1]=(byte)(v>>>8);}
  public int readPalette16(int o){return read16(PALETTE+o);} public int readVram16(int o){return read16(VRAM+o);} public int readOam16(int o){return read16(OAM+o);}
  public void copySram(byte[] out){if(out==null||out.length<sram.length)throw new IllegalArgumentException("SRAM buffer too small");System.arraycopy(sram,0,out,0,sram.length);}
  public void loadSram(byte[] in){if(in==null)throw new IllegalArgumentException("SRAM data missing");System.arraycopy(in,0,sram,0,in.length<sram.length?in.length:sram.length);}
