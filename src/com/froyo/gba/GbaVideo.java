@@ -101,7 +101,7 @@ public final class GbaVideo {
  }
  private int applyEffects(int c,int under,int layer,int underLayer,int win){
   if((win&0x20)==0)return c;
-  int control=mem.readIo16(0x50),effect=(control>>>6)&3,first=(control&(1<<layer))!=0,secondTarget=(control&(1<<(8+underLayer)))!=0;
+  int control=mem.readIo16(0x50),effect=(control>>>6)&3;boolean first=(control&(1<<layer))!=0,secondTarget=(control&(1<<(8+underLayer)))!=0;
   if(effect==1&&first&&secondTarget)return blend(c,under,mem.readIo16(0x52)&31,(mem.readIo16(0x52)>>>8)&31);
   if(effect==2&&first)return brighten(c,mem.readIo16(0x54)&31);
   if(effect==3&&first)return darken(c,mem.readIo16(0x54)&31);
