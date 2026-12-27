@@ -3,94 +3,84 @@ package com.froyo.gba;
 import javax.microedition.lcdui.Canvas;
 import javax.microedition.lcdui.Graphics;
 
-/**
- * Lightweight display/input shell.
- * No GBA emulation is implemented in this class yet.
- */
+/** Speed-first phone display, keypad adapter and emulation loop. */
 public final class FroyoCanvas extends Canvas implements Runnable {
+    private final GbaMachine machine;
     private Thread loopThread;
-    private volatile boolean running;
-    private volatile boolean paused;
+    private volatile boolean running, paused;
+    private int[] phonePixels=new int[128*160];
     private int frameCounter;
-    private int paintCounter;
-
-    public FroyoCanvas() {
+    public FroyoCanvas(GbaMachine gba) {
+        machine=gba;
         setFullScreenMode(true);
     }
-
     public synchronized void start() {
-        if (loopThread == null) {
-            running = true;
-            paused = false;
-            loopThread = new Thread(this);
-            loopThread.start();
-        } else {
-            paused = false;
-            notifyAll();
-        }
+        if(loopThread==null) {
+            running=true; paused=false;
+            loopThread=new Thread(this); loopThread.start();
+        } else { paused=false; notifyAll(); }
     }
-
-    public synchronized void pause() {
-        paused = true;
-    }
-
+    public synchronized void pause() { paused=true; }
     public synchronized void shutdown() {
-        running = false;
-        paused = false;
-        notifyAll();
-        loopThread = null;
+        running=false; paused=false; notifyAll(); loopThread=null;
     }
-
     public void run() {
-        while (running) {
-            if (paused) {
-                synchronized (this) {
-                    try {
-                        wait(100);
-                    } catch (InterruptedException ignored) {
-                    }
-                }
+        while(running) {
+            if(paused) {
+                synchronized(this) { try { wait(100); } catch(InterruptedException e) { } }
                 continue;
             }
-
-            // TODO: Advance the GBA core by emulated time here.
+            if(machine.isLoaded()) {
+                int[] source=machine.frame();
+                int w=getWidth(), h=getHeight();
+                if(w>0 && h>0) {
+                    int outW=w<128?w:128, outH=h<160?h:160;
+                    if(phonePixels.length!=outW*outH) phonePixels=new int[outW*outH];
+                    for(int y=0;y<outH;y++) {
+                        int sy=y*160/outH;
+                        for(int x=0;x<outW;x++) phonePixels[y*outW+x]=source[sy*240+(x*240/outW)];
+                    }
+                }
+            }
             frameCounter++;
-
-            // Presentation is deliberately decoupled from emulation.
-            // Later frame-skip settings will control repaint frequency only.
-            if ((frameCounter & 1) == 0) {
-                repaint();
-                serviceRepaints();
-            }
-
-            try {
-                Thread.sleep(1);
-            } catch (InterruptedException ignored) {
-            }
+            if((frameCounter&1)==0) { repaint(); serviceRepaints(); }
+            try { Thread.sleep(1); } catch(InterruptedException e) { }
         }
     }
-
     protected void paint(Graphics g) {
-        int w = getWidth();
-        int h = getHeight();
-        g.setColor(0x000000);
-        g.fillRect(0, 0, w, h);
-        g.setColor(0xFFFFFF);
-        g.drawString("FroyoGBA S40", w / 2, h / 2 - 8,
-                Graphics.HCENTER | Graphics.TOP);
-        g.drawString("Performance shell", w / 2, h / 2 + 8,
-                Graphics.HCENTER | Graphics.TOP);
-        paintCounter++;
+        int w=getWidth(), h=getHeight();
+        g.setColor(0); g.fillRect(0,0,w,h);
+        if(machine.isLoaded()) {
+            int dw=w<128?w:128, dh=h<160?h:160;
+            if(phonePixels.length>=dw*dh)
+                g.drawRGB(phonePixels,0,dw,(w-dw)/2,(h-dh)/2,dw,dh,false);
+            g.setColor(0xffffff);
+            g.drawString("FroyoGBA",2,2,Graphics.LEFT|Graphics.TOP);
+        } else {
+            g.setColor(0xffffff);
+            g.drawString("FroyoGBA S40",w/2,h/2-18,Graphics.HCENTER|Graphics.TOP);
+            g.drawString("No game loaded",w/2,h/2+2,Graphics.HCENTER|Graphics.TOP);
+            g.drawString("ROM loader: next stage",w/2,h/2+20,Graphics.HCENTER|Graphics.TOP);
+        }
     }
-
+    private int keyMask(int keyCode) {
+        int action=getGameAction(keyCode);
+        if(action==LEFT)return GbaInput.LEFT;
+        if(action==RIGHT)return GbaInput.RIGHT;
+        if(action==UP)return GbaInput.UP;
+        if(action==DOWN)return GbaInput.DOWN;
+        if(action==FIRE)return GbaInput.A;
+        if(keyCode=='5')return GbaInput.B;
+        if(keyCode=='1')return GbaInput.SELECT;
+        if(keyCode=='3')return GbaInput.START;
+        if(keyCode=='7')return GbaInput.L;
+        if(keyCode=='9')return GbaInput.R;
+        return 0;
+    }
     protected void keyPressed(int keyCode) {
-        int gameAction = getGameAction(keyCode);
-        // TODO: Map phone keys to GBA controls:
-        // arrows = D-pad; FIRE = A; softkeys/number keys = B, Start, Select.
-        // Store key state in a fixed primitive bit mask (no per-key objects).
+        int mask=keyMask(keyCode); if(mask!=0)machine.input().press(mask);
     }
-
     protected void keyReleased(int keyCode) {
-        // TODO: Clear the corresponding GBA key bit.
+        int mask=keyMask(keyCode); if(mask!=0)machine.input().release(mask);
     }
 }
