@@ -6,7 +6,7 @@ public final class GbaMemory {
  private byte[] rom; private final GbaInput input;
  public GbaMemory(GbaInput keys){input=keys;}
  public void loadRom(byte[] data){if(data==null||data.length<192)throw new IllegalArgumentException("Invalid GBA ROM");rom=data;}
- public boolean hasRom(){return rom!=null;} public int romSize(){return rom==null?0:rom.length;}
+ public void resetForBoot(){clear(ewram);clear(iwram);clear(io);clear(palette);clear(vram);clear(oam);} public boolean hasRom(){return rom!=null;} public int romSize(){return rom==null?0:rom.length;}
  public int detectSaveType(){if(rom==null)return 0;if(contains("FLASH1M_V"))return 4;if(contains("FLASH512_V")||contains("FLASH_V"))return 3;if(contains("EEPROM_V"))return 2;if(contains("SRAM_V"))return 1;return 0;}
  private boolean contains(String marker){byte[] key=marker.getBytes();for(int i=0;i<=rom.length-key.length;i++){int j=0;while(j<key.length&&rom[i+j]==key[j])j++;if(j==key.length)return true;}return false;}
  public String cartridgeKey(){int h=1;if(rom!=null){for(int i=0xa0;i<0xb0&&i<rom.length;i++)h=31*h+(rom[i]&255);}return "FGBA_"+Integer.toHexString(h);}
