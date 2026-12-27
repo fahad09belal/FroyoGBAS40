@@ -1,38 +1,58 @@
 # FroyoGBA S40
 
-A speed-first Game Boy Advance emulator project targeting Java ME (J2ME) phones, starting with the Nokia 2690.
+A speed-first Game Boy Advance emulator for Java ME phones, initially targeting the Nokia 2690.
 
-## Design goal
+## Design target
 
-Prioritize responsive controls and the highest achievable emulation speed on constrained hardware. Reduced visual quality is acceptable; the emulator must not pretend that skipped drawing means skipped emulation.
+- MIDP 2.0 / CLDC 1.1 source compatibility.
+- Keep the UI and emulator core small; use fixed-size primitive buffers.
+- Prefer software rendering and integer operations.
+- Optional sound is deferred until the CPU, memory and PPU are stable.
+- Frame skipping may reduce drawing work only; emulated hardware time must continue.
 
-## Target profile
+## Current implementation
 
-- Java ME / MIDP 2.0, CLDC 1.1-compatible source
-- Nokia Series 40 keypad and small-screen Canvas
-- Fixed-size primitive buffers; avoid per-frame object creation
-- Software rendering, integer arithmetic where practical
-- Configurable frame skipping and simplified presentation
-- Optional sound, disabled by default until performance is measured
+- MIDlet lifecycle and keypad adapter.
+- Compact GBA key state (GbaInput).
+- Initial memory map for EWRAM, IWRAM, IO, palette RAM, VRAM, OAM, ROM and SRAM.
+- Bitmap PPU modes 3, 4 and 5.
+- ARM7TDMI interpreter foundation: condition codes, basic ARM data processing, branches and a small Thumb subset.
+- Main loop and 240x160 to phone-sized nearest-neighbor presentation.
+- Optional classpath ROM loader for /game.gba (maximum 8 MiB).
 
-## Important emulation distinction
+## Important status: work in progress
 
-The GBA's emulated CPU, timers, interrupts, DMA, memory and game logic must continue to run correctly. Low-graphics mode may reduce or skip *presentation work* (for example, drawing fewer frames or using a simpler display path), but must not skip emulated CPU time or game logic. The GBA's native 240x160 frame can be scaled/cropped for the phone's 128x160 display; this is a display compromise, not a reduction in the emulated machine's internal resolution.
+This is **not yet a complete or playable GBA emulator**. The ARM/Thumb interpreter does not implement the full instruction set, the memory bus lacks hardware timing and many IO side effects, and the PPU currently supports only bitmap modes 3/4/5. BIOS/HLE, scanline timing, timers, interrupts, DMA, tile modes, sprites, audio, cartridge save types, and broad game compatibility remain unfinished.
 
-## Planned modules
+The current frame instruction budget is a bring-up placeholder, not a cycle-accurate GBA scheduler. Do not interpret the current screen output as compatibility with arbitrary games.
 
-1. MIDlet lifecycle and Nokia keypad input
-2. Main loop and frame pacing
-3. ARM7TDMI interpreter and memory bus
-4. Timers, interrupts and DMA
-5. PPU software renderer
-6. Cartridge loading and save RAM
-7. Profiling and device-specific tuning
+## ROM loading
 
-## Current status
+No game ROM is included. If you own a legally obtained GBA ROM and your Java ME build tool supports application resources, place a test image named game.gba at the JAR resource root. The current loader accepts files up to 8 MiB; larger cartridges are rejected. This resource-loading path is a development convenience, not a good final solution for memory-constrained hardware. A streaming JSR-75 file browser and save-file handling are future work, subject to device API support.
 
-Initial J2ME application shell only. This is not yet a functioning GBA emulator. The CPU, PPU, cartridge and audio cores still need to be implemented and tested.
+## Key mapping
+
+- D-pad: GBA directions
+- Center / FIRE: A
+- 5: B
+- 1: Select
+- 3: Start
+- 7: L
+- 9: R
+
+Phone key mappings vary by device and may need adjustment.
 
 ## Build
 
-Import the source into a Java ME / MIDP 2.0 project configured for CLDC 1.1, then build the JAR and JAD with a compatible Java ME SDK. Device testing is essential; desktop emulator performance is not representative of a Nokia 2690.
+Compile src/ against MIDP 2.0 and CLDC 1.1 libraries using a Java ME SDK or compatible toolchain. Package META-INF/MANIFEST.MF, FroyoGBA.jad, and the compiled classes into the MIDlet suite. Add game.gba only for local testing with a legally obtained ROM.
+
+## Performance work still required
+
+1. Complete ARM7TDMI ARM and Thumb decoding and correct PC/flag semantics.
+2. Implement BIOS/HLE and SWI behavior.
+3. Add cycle accounting, scanline scheduler, timers, IRQ and DMA.
+4. Implement tile backgrounds, windows, blending and sprites.
+5. Add cartridge save detection and persistent storage.
+6. Profile on the actual Nokia 2690; desktop results are not representative.
+
+The GBA CPU is ARM7TDMI. The Nokia 2690 host CPU is a separate platform and does not change the CPU architecture being emulated.
