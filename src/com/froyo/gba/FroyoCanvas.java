@@ -183,7 +183,8 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
         try{
             fc=(FileConnection)Connector.open(url,Connector.READ);
             if(!fc.isDirectory())throw new Exception("Not a directory");
-            browserList.append("../",null);browserUrls.addElement(parentUrl(url));browserDirectories.addElement(Boolean.TRUE);
+            String parent=parentUrl(url);
+            if(parent!=null){browserList.append("../",null);browserUrls.addElement(parent);browserDirectories.addElement(Boolean.TRUE);}
             Enumeration entries=fc.list();
             while(entries.hasMoreElements()){
                 String name=(String)entries.nextElement();
@@ -200,12 +201,12 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     }
     private String parentUrl(String url){
         if(url==null||url.length()==0)return null;
+        if(url.endsWith(":/"))return null;
         int end=url.endsWith("/")?url.length()-1:url.length();
         int slash=url.lastIndexOf('/',end-1);
         if(slash<0)return null;
         String parent=url.substring(0,slash+1);
-        int scheme=parent.indexOf("://");
-        if(scheme>=0&&parent.length()==scheme+3)return null;
+        if(parent.equals("file:///")||parent.equals("file://"))return null;
         return parent;
     }
     public void commandAction(Command c,Displayable d){
