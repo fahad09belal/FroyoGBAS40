@@ -168,7 +168,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             while(roots.hasMoreElements()){
                 String root=(String)roots.nextElement();
                 String url="file:///"+root;
-                browserList.append(root,-1);browserUrls.addElement(url);browserDirectories.addElement(Boolean.TRUE);
+                browserList.append(root,null);browserUrls.addElement(url);browserDirectories.addElement(Boolean.TRUE);
             }
             if(browserList.size()==0)throw new Exception("No storage roots found");
             browserList.setCommandListener(this);
