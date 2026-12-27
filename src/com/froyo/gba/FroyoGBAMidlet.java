@@ -3,28 +3,19 @@ package com.froyo.gba;
 import javax.microedition.midlet.MIDlet;
 import javax.microedition.lcdui.Display;
 
-/** Entry point for FroyoGBA S40. */
+/** Java ME application entry point. */
 public final class FroyoGBAMidlet extends MIDlet {
     private FroyoCanvas canvas;
-
+    private GbaMachine machine;
     public void startApp() {
-        if (canvas == null) {
-            canvas = new FroyoCanvas();
-        }
+        if(machine==null) machine=new GbaMachine();
+        if(canvas==null) canvas=new FroyoCanvas(machine);
         Display.getDisplay(this).setCurrent(canvas);
         canvas.start();
     }
-
-    public void pauseApp() {
-        if (canvas != null) {
-            canvas.pause();
-        }
-    }
-
+    public void pauseApp() { if(canvas!=null) canvas.pause(); }
     public void destroyApp(boolean unconditional) {
-        if (canvas != null) {
-            canvas.shutdown();
-            canvas = null;
-        }
+        if(canvas!=null) { canvas.shutdown(); canvas=null; }
+        machine=null;
     }
 }
