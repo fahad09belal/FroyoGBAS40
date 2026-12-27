@@ -9,7 +9,7 @@ public final class GbaVideo {
     public int[] renderFrame() {
         int dispcnt=memory.readIo16(0);
         int mode=dispcnt&7;
-        int base=((dispcnt>>>4)&3)*0xa000;
+        int base=0; // Bitmap page select is DISPCNT bit 4 only.
         if(mode==3) renderMode3();
         else if(mode==4) renderMode4(base,(dispcnt&0x10)!=0);
         else if(mode==5) renderMode5(base,(dispcnt&0x10)!=0);
