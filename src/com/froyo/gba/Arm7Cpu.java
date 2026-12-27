@@ -14,6 +14,9 @@ public final class Arm7Cpu {
  if((op&0x0e000000)==0x0a000000){int off=op&0xffffff;if((off&0x800000)!=0)off|=0xff000000;if((op&0x01000000)!=0)r[14]=r[15];r[15]=r[15]+4+(off<<2);return;}
  if((op&0x0c000000)==0x04000000){loadStore(op);return;}
  if((op&0x0e000000)==0x08000000){blockTransfer(op);return;}
+ if((op&0x0fb00ff0)==0x01000090){int rn=(op>>>16)&15,rd=(op>>>12)&15,rm=op&15,ad=reg(rn),v=mem.read32(ad);mem.write32(ad,reg(rm));r[rd]=v;return;}
+ if((op&0x0f8000f0)==0x00800090){boolean signed=(op&0x00400000)!=0,acc=(op&0x00200000)!=0,set=(op&0x00100000)!=0;int hi=(op>>>16)&15,lo=(op>>>12)&15,rs=(op>>>8)&15,rm=op&15;long product=(signed?(long)reg(rm):(reg(rm)&0xffffffffL))*(signed?(long)reg(rs):(reg(rs)&0xffffffffL));if(acc)product+=((long)r[hi]<<32)|(r[lo]&0xffffffffL);r[lo]=(int)product;r[hi]=(int)(product>>>32);if(set){cpsr&=0x3fffffff;if(product==0)cpsr|=0x40000000;if(product<0)cpsr|=0x80000000;}return;}
+
  if((op&0x0e000090)==0x00000090){if((op&0x0fc000f0)==0x00000090)multiply(op);else halfTransfer(op);return;}
  if((op&0x0c000000)==0){int code=(op>>>21)&15,rn=(op>>>16)&15,rd=(op>>>12)&15,a=reg(rn),b=operand2(op),v=0;boolean wr=true;
  switch(code){case 0:v=a&b;break;case 1:v=a^b;break;case 2:v=a-b;break;case 3:v=b-a;break;case 4:v=a+b;break;case 5:v=a+b+((cpsr>>>29)&1);break;case 8:v=a&b;wr=false;break;case 9:v=a^b;wr=false;break;case 10:v=a-b;wr=false;break;case 11:v=a+b;wr=false;break;case 12:v=a|b;break;case 13:v=b;break;case 14:v=a&~b;break;case 15:v=~b;break;default:unsupported++;return;}
@@ -46,6 +49,7 @@ public final class Arm7Cpu {
  if((op&0xf000)==0xd000&&((op>>>8)&15)<14){int off=op&255;if((off&128)!=0)off|=~255;if(cond((op>>>8)&15))r[15]=r[15]+2+(off<<1);return;}
  if((op&0xf800)==0x4800){int rd=(op>>>8)&7,ad=((r[15]+2)&~3)+((op&255)<<2);r[rd]=mem.read32(ad);return;}
  if((op&0xf000)==0x6000){boolean byteOp=(op&0x1000)!=0,load=(op&0x0800)!=0;int imm=(op>>>6)&31,rb=(op>>>3)&7,rd=op&7,ad=r[rb]+(byteOp?imm:imm<<2);if(load)r[rd]=byteOp?mem.read8(ad):mem.read32(ad&~3);else if(byteOp)mem.write8(ad,r[rd]);else mem.write32(ad&~3,r[rd]);return;}
+ if((op&0xf200)==0x5000){int kind=(op>>>9)&7,ro=(op>>>6)&7,rb=(op>>>3)&7,rd=op&7,ad=r[rb]+r[ro];switch(kind){case 0:mem.write32(ad&~3,r[rd]);break;case 1:mem.write16(ad,r[rd]);break;case 2:mem.write8(ad,r[rd]);break;case 3:r[rd]=(byte)mem.read8(ad);break;case 4:r[rd]=mem.read32(ad&~3);break;case 5:r[rd]=(short)mem.read16(ad);break;case 6:r[rd]=mem.read8(ad);break;case 7:r[rd]=mem.read16(ad);break;}return;}
  if((op&0xf000)==0x8000){boolean load=(op&0x0800)!=0;int ad=r[(op>>>3)&7]+(((op>>>6)&31)<<1),rd=op&7;if(load)r[rd]=mem.read16(ad);else mem.write16(ad,r[rd]);return;}
  if((op&0xf800)==0x1800){int rd=op&7,rs=(op>>>3)&7,rn=(op>>>6)&7;int operand=(op&0x0400)!=0?(op>>>6)&7:r[rn];if((op&0x0200)!=0)r[rd]=r[rs]-operand;else r[rd]=r[rs]+operand;setNZ(r[rd]);return;}
  if((op&0xe000)==0x0000){int kind=(op>>>11)&3;if(kind<3){int amount=(op>>>6)&31,rs=(op>>>3)&7,rd=op&7,value=r[rs];if(kind==0)r[rd]=value<<amount;else if(kind==1)r[rd]=amount==0?0:value>>>amount;else r[rd]=amount==0?(value>>31):value>>amount;setNZ(r[rd]);return;}}
@@ -56,6 +60,9 @@ public final class Arm7Cpu {
  if((op&0xf800)==0x3000){int rd=(op>>>8)&7;r[rd]+=op&255;setNZ(r[rd]);return;}
  if((op&0xf800)==0x3800){int rd=(op>>>8)&7;r[rd]-=op&255;setNZ(r[rd]);return;}
  if((op&0xff00)==0x4700){int t=r[(op>>>3)&15];thumb=t&1;r[15]=thumb!=0?(t&~1):(t&~3);return;}
+ if((op&0xf800)==0xf000){int off=op&0x7ff;if((off&0x400)!=0)off|=~0x7ff;r[14]=r[15]+(off<<12);return;}
+ if((op&0xf800)==0xf800){int target=r[14]+((op&0x7ff)<<1);r[14]=(r[15]-2)|1;r[15]=target&~1;return;}
+ if((op&0xff00)==0xbe00){return;}
  if((op&0xff00)==0xdf00){if(!bios.execute(op&255,r))unsupported++;return;}
  unsupported++;}
 }
