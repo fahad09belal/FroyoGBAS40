@@ -10,7 +10,7 @@ public final class GbaMachine {
  private boolean loaded;
  public void loadRom(byte[] rom){memory.loadRom(rom);cpu.reset();timing.reset();loaded=true;}
  public boolean isLoaded(){return loaded;} public GbaInput input(){return input;}
- public int[] frame(){if(!loaded)return video.renderFrame();cpu.runInstructions(12000);timing.runFrame();return video.renderFrame();}
+ public int[] frame(){if(!loaded)return video.renderFrame();cpu.runInstructions(12000);timing.advanceCycles(48000);return video.renderFrame();}
  public int romSize(){return memory.romSize();}
  public int unsupportedInstructions(){return cpu.unsupportedCount();}
  public void exportSram(byte[] out){memory.copySram(out);}
