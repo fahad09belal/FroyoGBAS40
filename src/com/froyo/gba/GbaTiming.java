@@ -8,9 +8,10 @@ public final class GbaTiming {
  public void reset(){for(int i=0;i<4;i++){timer[i]=0;prescale[i]=0;timerStarted[i]=false;dmaRan[i]=false;}mem.setIo16(4,0);mem.setIo16(6,0);mem.setIo16(0x202,0);mem.setIo16(0x200,0);mem.setIo16(0x208,0);}
  public void runFrame(){for(int line=0;line<LINES_PER_FRAME;line++){
   mem.setIo16(6,line);int ds=mem.readIo16(4)&~7;if(line>=VISIBLE_LINES)ds|=1;ds|=2;if(line==((ds>>>8)&255))ds|=4;mem.setIo16(4,ds);
-  if(line==VISIBLE_LINES){raiseIrq(0);runDma(1);}
+  if(line==VISIBLE_LINES){if((ds&8)!=0)raiseIrq(0);runDma(1);}
   runDma(0);
   if((ds&0x10)!=0)raiseIrq(1);
+  if((ds&0x20)!=0&&line==((ds>>>8)&255))raiseIrq(2);
   tickTimers(CYCLES_PER_LINE);
   if(line<VISIBLE_LINES)runDma(2);
  }mem.setIo16(4,mem.readIo16(4)&~2);}
