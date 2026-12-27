@@ -6,6 +6,10 @@ import javax.microedition.io.InputConnection;
 import javax.microedition.io.Connection;
 import javax.microedition.lcdui.*;
 import javax.microedition.midlet.MIDlet;
+import javax.microedition.io.file.FileConnection;
+import javax.microedition.io.file.FileSystemRegistry;
+import java.util.Enumeration;
+import java.util.Vector;
 
 /** Menu, ROM loader, configurable keypad and game screen for MIDP 2.0. */
 public final class FroyoCanvas extends Canvas implements Runnable, CommandListener {
@@ -24,7 +28,11 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     private int frameCounter, screen=MENU, menuIndex, settingsIndex, assignIndex=-1;
     private boolean showFps=true, soundEnabled=false, waitingForKey=false;
     private String status="Ready";
-    private TextBox pathBox;
+    private List browserList;
+    private String browserDirectory;
+    private final Vector browserUrls=new Vector();
+    private final Vector browserDirectories=new Vector();
+    private boolean browserAtRoots=true;
     private final Command loadCommand=new Command("Load",Command.OK,1);
     private final Command cancelCommand=new Command("Cancel",Command.BACK,2);
 
@@ -147,25 +155,88 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
         repaint();
     }
     private void showLoadPrompt(){
-        pathBox=new TextBox("Load GBA ROM","file:///E:/game.gba",160,TextField.URL);
-        pathBox.addCommand(loadCommand);pathBox.addCommand(cancelCommand);pathBox.setCommandListener(this);
-        Display.getDisplay(owner).setCurrent(pathBox);
+        if(System.getProperty("microedition.io.file.FileConnection.version")==null){
+            status="File browser unavailable: JSR-75 missing";screen=MENU;repaint();return;
+        }
+        showStorageRoots();
+    }
+    private void showStorageRoots(){
+        browserAtRoots=true;browserDirectory=null;browserUrls.removeAllElements();browserDirectories.removeAllElements();
+        browserList=new List("Select storage",List.IMPLICIT);
+        try{
+            Enumeration roots=FileSystemRegistry.listRoots();
+            while(roots.hasMoreElements()){
+                String root=(String)roots.nextElement();
+                String url="file:///"+root;
+                browserList.append(root,-1);browserUrls.addElement(url);browserDirectories.addElement(Boolean.TRUE);
+            }
+            if(browserList.size()==0)throw new Exception("No storage roots found");
+            browserList.setCommandListener(this);
+            browserList.addCommand(new Command("Cancel",Command.BACK,2));
+            Display.getDisplay(owner).setCurrent(browserList);
+        }catch(Exception e){status="Storage access failed: "+e.toString();screen=MENU;Display.getDisplay(owner).setCurrent(this);repaint();}
+    }
+    private void showDirectory(String url){
+        FileConnection fc=null;
+        browserAtRoots=false;browserDirectory=url;browserUrls.removeAllElements();browserDirectories.removeAllElements();
+        browserList=new List("Browse storage",List.IMPLICIT);
+        try{
+            fc=(FileConnection)Connector.open(url,Connector.READ);
+            if(!fc.isDirectory())throw new Exception("Not a directory");
+            browserList.append("../",null);browserUrls.addElement(parentUrl(url));browserDirectories.addElement(Boolean.TRUE);
+            Enumeration entries=fc.list();
+            while(entries.hasMoreElements()){
+                String name=(String)entries.nextElement();
+                boolean dir=name.endsWith("/");
+                String child=url+name;
+                browserList.append(name,dir?null:null);browserUrls.addElement(child);browserDirectories.addElement(dir?Boolean.TRUE:Boolean.FALSE);
+            }
+            browserList.setCommandListener(this);
+            browserList.addCommand(new Command("Cancel",Command.BACK,2));
+            browserList.addCommand(new Command("Up",Command.BACK,1));
+            Display.getDisplay(owner).setCurrent(browserList);
+        }catch(Exception e){status="Cannot browse: "+e.toString();screen=MENU;Display.getDisplay(owner).setCurrent(this);repaint();}
+        finally{if(fc!=null)try{fc.close();}catch(Exception ignored){}}
+    }
+    private String parentUrl(String url){
+        if(url==null||url.length()==0)return null;
+        int end=url.endsWith("/")?url.length()-1:url.length();
+        int slash=url.lastIndexOf('/',end-1);
+        if(slash<0)return null;
+        String parent=url.substring(0,slash+1);
+        int scheme=parent.indexOf("://");
+        if(scheme>=0&&parent.length()==scheme+3)return null;
+        return parent;
     }
     public void commandAction(Command c,Displayable d){
-        if(c==loadCommand){
-            String path=pathBox.getString();Display.getDisplay(owner).setCurrent(this);
-            try{loadRom(path);status="Game loaded";screen=GAME;paused=false;}
-            catch(Exception e){status="Load failed: "+e.toString();screen=MENU;}
-        }else{Display.getDisplay(owner).setCurrent(this);screen=MENU;}
-        repaint();
+        if(d==browserList){
+            if(c.getCommandType()==Command.BACK){
+                if(browserAtRoots){Display.getDisplay(owner).setCurrent(this);screen=MENU;repaint();}
+                else{String p=parentUrl(browserDirectory);if(p==null)showStorageRoots();else showDirectory(p);}
+                return;
+            }
+            int index=browserList.getSelectedIndex();
+            if(index<0||index>=browserUrls.size())return;
+            String url=(String)browserUrls.elementAt(index);
+            boolean dir=((Boolean)browserDirectories.elementAt(index)).booleanValue();
+            if(dir){if(url==null)showStorageRoots();else showDirectory(url);}
+            else if(url.toLowerCase().endsWith(".gba")){
+                try{loadRom(url);status="Loaded: "+url.substring(url.lastIndexOf('/')+1);screen=GAME;paused=false;Display.getDisplay(owner).setCurrent(this);}
+                catch(Exception e){status="ROM load failed: "+e.toString();screen=MENU;Display.getDisplay(owner).setCurrent(this);repaint();}
+            }else{
+                status="Select a .gba ROM file";repaint();
+            }
+            return;
+        }
+        Display.getDisplay(owner).setCurrent(this);screen=MENU;repaint();
     }
     private void loadRom(String path)throws Exception{
-        if(path==null||path.length()==0)throw new Exception("Enter a file URL");
-        Connection c=null;InputStream in=null;
+        if(path==null||path.length()==0)throw new Exception("No ROM selected");
+        FileConnection c=null;InputStream in=null;
         try{
-            c=Connector.open(path,Connector.READ);
-            if(!(c instanceof InputConnection))throw new Exception("Not a readable file");
-            in=((InputConnection)c).openInputStream();
+            c=(FileConnection)Connector.open(path,Connector.READ);
+            if(!c.exists()||c.isDirectory())throw new Exception("Not a readable ROM file");
+            in=c.openInputStream();
             byte[] data=new byte[256*1024];int used=0,n;
             while((n=in.read(data,used,data.length-used))!=-1){
                 used+=n;
