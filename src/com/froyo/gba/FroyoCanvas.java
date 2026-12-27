@@ -44,7 +44,7 @@ public final class FroyoCanvas extends Canvas implements Runnable {
             }
             frameCounter++;
             if((frameCounter&1)==0) { repaint(); serviceRepaints(); }
-            try { Thread.sleep(1); } catch(InterruptedException e) { }
+            try { Thread.sleep(17); } catch(InterruptedException e) { }
         }
     }
     protected void paint(Graphics g) {
