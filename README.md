@@ -12,6 +12,7 @@ A speed-first Java ME Game Boy Advance emulator project targeting the Nokia 2690
 - HLE BIOS subset: RegisterRamReset, Halt/Stop placeholders, IntrWait flag clearing, Div/DivArm, Sqrt, CpuSet and CpuFastSet.
 - PPU bitmap modes 3/4/5, text BG0 in modes 0/1, and basic non-affine sprites.
 - Scanline progression, timer prescalers, pending IRQ flags, immediate/VBlank/HBlank DMA foundations.
+- Alternate-frame PPU render skipping while CPU/timer stepping continues, plus an on-device FPS and unsupported-instruction overlay.
 - MIDP RMS-backed 32 KiB SRAM persistence.
 - Optional bundled ROM loading from `/game.gba` (up to 8 MiB). No ROM is included.
 - CI compile check and core tests; separate script for a real Java ME SDK build and preverification.
@@ -68,4 +69,4 @@ The device build script compiles to the old Java bytecode target, runs CLDC prev
 6. Profile on the actual Nokia 2690, then tune instruction budget, frame skipping, allocation and ROM memory strategy.
 7. Produce a preverified device JAR with a real Java ME SDK and test installation, controls, stability and performance on hardware.
 
-The GBA CPU being emulated is ARM7TDMI. The Nokia 2690's host processor is separate from the emulated CPU.
+The GBA CPU being emulated is ARM7TDMI. The Nokia 2690 host processor is separate from the emulated CPU.
