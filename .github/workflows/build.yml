@@ -17,11 +17,6 @@ jobs:
           cache: maven
       - name: Compile and run core tests
         run: mvn --batch-mode clean test package
-      - name: Switch to Java 21 for ECJ CLDC compiler
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
       - name: Build CLDC 1.1 / MIDP 2.0 handset JAR
         run: sh tools/build-device.sh
       - name: Upload handset JAR and JAD
