@@ -65,7 +65,7 @@ The device build script compiles to the old Java bytecode target, runs CLDC prev
 2. Complete BIOS/HLE behavior and proper reset/interrupt waits.
 3. Validate scanline timing, timers, DMA, interrupts, memory bus wait states and cartridge timing against known test ROMs.
 4. Implement all GBA backgrounds, affine modes, windows, blending and complete sprite behavior.
-5. Detect SRAM/EEPROM/Flash save types and persist them through suitable MIDP storage.
+5. Complete EEPROM/Flash save emulation and persistence; SRAM marker detection and per-cartridge RMS persistence are implemented.
 6. Profile on the actual Nokia 2690, then tune instruction budget, frame skipping, allocation and ROM memory strategy.
 7. Produce a preverified device JAR with a real Java ME SDK and test installation, controls, stability and performance on hardware.
 
