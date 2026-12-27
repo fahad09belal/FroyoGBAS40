@@ -35,7 +35,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     private boolean browserAtRoots=true;
     private final Command loadCommand=new Command("Load",Command.OK,1);
     private final Command cancelCommand=new Command("Cancel",Command.BACK,2);
-    private final Command openBrowserCommand=new Command("Open",Command.OK,1);
+    private final Command openBrowserCommand=new Command("Boot / Open",Command.OK,1);
 
     public FroyoCanvas(MIDlet midlet,GbaMachine gba) {
         owner=midlet; machine=gba; setFullScreenMode(true); KeyMapStore.load(keyCodes);
@@ -165,7 +165,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     }
     private void showStorageRoots(){
         browserAtRoots=true;browserDirectory=null;browserUrls.removeAllElements();browserDirectories.removeAllElements();
-        browserList=new List("Select storage",List.IMPLICIT);
+        browserList=new List("Select storage",List.EXCLUSIVE);
         try{
             Enumeration roots=FileSystemRegistry.listRoots();
             while(roots.hasMoreElements()){
@@ -183,7 +183,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     private void showDirectory(String url){
         FileConnection fc=null;
         browserAtRoots=false;browserDirectory=url;browserUrls.removeAllElements();browserDirectories.removeAllElements();
-        browserList=new List("Browse storage",List.IMPLICIT);
+        browserList=new List("Choose a .gba ROM",List.EXCLUSIVE);
         try{
             fc=(FileConnection)Connector.open(url,Connector.READ);
             if(!fc.isDirectory())throw new Exception("Not a directory");
@@ -193,13 +193,17 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             while(entries.hasMoreElements()){
                 String name=(String)entries.nextElement();
                 boolean dir=name.endsWith("/");
+                if(!dir&&!isGbaRomName(name))continue;
                 String child=url+name;
-                browserList.append(name,dir?null:null);browserUrls.addElement(child);browserDirectories.addElement(dir?Boolean.TRUE:Boolean.FALSE);
+                browserList.append(name,null);browserUrls.addElement(child);browserDirectories.addElement(dir?Boolean.TRUE:Boolean.FALSE);
+            }
+            if(browserList.size()==0){
+                browserList.append("No .gba ROM files in this folder",null);
+                browserUrls.addElement(null);browserDirectories.addElement(Boolean.FALSE);
             }
             browserList.setCommandListener(this);
             browserList.addCommand(openBrowserCommand);
-            browserList.addCommand(new Command("Cancel",Command.BACK,2));
-            browserList.addCommand(new Command("Up",Command.BACK,1));
+            browserList.addCommand(cancelCommand);
             Display.getDisplay(owner).setCurrent(browserList);
         }catch(Exception e){status="Cannot browse: "+e.toString();screen=MENU;Display.getDisplay(owner).setCurrent(this);repaint();}
         finally{if(fc!=null)try{fc.close();}catch(Exception ignored){}}
@@ -216,17 +220,14 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     }
     public void commandAction(Command c,Displayable d){
         if(d==browserList){
-            if(c.getCommandType()==Command.BACK && c!=openBrowserCommand){
+            if(c.getCommandType()==Command.BACK){
                 if(browserAtRoots){Display.getDisplay(owner).setCurrent(this);screen=MENU;repaint();}
                 else{String p=parentUrl(browserDirectory);if(p==null)showStorageRoots();else showDirectory(p);}
                 return;
             }
-            // Do not depend on a particular MIDP List command identity/type.
-            // Some Series 40 runtimes dispatch the implicit select and softkey
-            // Open command differently; any non-Back command opens the current row.
             int index=browserList.getSelectedIndex();
             if(index<0||index>=browserUrls.size()){
-                showBrowserMessage("Select a file or folder first");
+                showBrowserMessage("Select a folder or .gba ROM first");
                 return;
             }
             String url=(String)browserUrls.elementAt(index);
@@ -235,15 +236,14 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                 if(url==null)showStorageRoots();else showDirectory(url);
                 return;
             }
-            if(url==null || !url.toLowerCase().endsWith(".gba")){
-                showBrowserMessage("Not a GBA ROM: "+browserList.getString(index));
+            if(!isGbaRomName(browserList.getString(index))||url==null){
+                showBrowserMessage("Choose a .gba ROM file");
                 return;
             }
             try{
-                status="Opening "+browserList.getString(index)+"...";
-                showBrowserMessage(status);
+                status="Loading "+browserList.getString(index)+"...";
                 loadRom(url);
-                status="Loaded "+browserList.getString(index)+" ("+machine.romSize()+" bytes)";
+                status="ROM loaded: "+browserList.getString(index);
                 screen=GAME;paused=false;
                 Display.getDisplay(owner).setCurrent(this);
                 synchronized(this){
@@ -251,13 +251,16 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                     notifyAll();
                 }
                 repaint();
-            }catch(Throwable e){
+            }catch(Exception e){
                 status="ROM load failed: "+e.toString();
                 showBrowserMessage(status);
             }
             return;
         }
         Display.getDisplay(owner).setCurrent(this);screen=MENU;repaint();
+    }
+    private boolean isGbaRomName(String name){
+        return name!=null&&name.length()>=4&&name.toLowerCase().endsWith(".gba");
     }
     private void showBrowserMessage(String message){
         Alert alert=new Alert("FroyoGBA",message,null,AlertType.INFO);
@@ -272,12 +275,12 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             if(!c.exists()||c.isDirectory())throw new Exception("Not a readable ROM file");
             long size=c.fileSize();
             if(size<192)throw new Exception("File is too small to be a GBA ROM");
-            if(size>8L*1024L*1024L)throw new Exception("ROM is larger than the current 8 MiB memory limit");
+            if(size>16L*1024L*1024L)throw new Exception("ROM is larger than the current 16 MiB memory limit");
             in=c.openInputStream();
             byte[] data=new byte[256*1024];int used=0,n;
             while(true){
                 if(used==data.length){
-                    if(data.length>=8*1024*1024)throw new Exception("ROM exceeds 8 MiB memory limit");
+                    if(data.length>=16*1024*1024)throw new Exception("ROM exceeds 16 MiB memory limit");
                     byte[] bigger=new byte[data.length*2];
                     System.arraycopy(data,0,bigger,0,used);data=bigger;
                 }
@@ -286,7 +289,8 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                 if(n==0)continue;
                 used+=n;
             }
-            if(used<192)throw new Exception("Invalid or short GBA ROM");
+            if(used<0xc0)throw new Exception("Invalid or short GBA ROM");
+            if((data[0xb2]&255)!=0x96)throw new Exception("File is not a valid GBA ROM (header check failed)");
             byte[] rom=new byte[used];System.arraycopy(data,0,rom,0,used);
             machine.loadRom(rom);GbaSaveStore.load(machine);
         }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(c!=null)try{c.close();}catch(Exception ignored){}}
