@@ -6,10 +6,11 @@ public final class GbaVideo {
  private final GbaMemory mem;private final int[] pixels=new int[WIDTH*HEIGHT];
  private int mode,dispcnt,bg0cnt,charBase,screenBase,bgWidth,bgHeight,hofs,vofs;private boolean bg0Enabled,bg8;
  public GbaVideo(GbaMemory m){mem=m;}
- public int[] renderFrame(){dispcnt=mem.readIo16(0);mode=dispcnt&7;
+ public int[] renderFrame(){dispcnt=mem.readIo16(0);mode=dispcnt&7;bg0Enabled=false;
   if(mode==3)mode3();else if(mode==4)mode4((dispcnt&0x10)!=0);else if(mode==5)mode5((dispcnt&0x10)!=0);
-  else if(mode==0||mode==1){bg0Enabled=(dispcnt&0x0100)!=0;if(bg0Enabled)textBg0();else clear();drawObjects();}
+  else if(mode==0||mode==1){bg0Enabled=(dispcnt&0x0100)!=0;if(bg0Enabled)textBg0();else clear();}
   else clear();
+  if(mode<=5)drawObjects();
   return pixels;
  }
  private void mode3(){for(int i=0;i<pixels.length;i++)pixels[i]=color(mem.readVram16(i<<1));}
