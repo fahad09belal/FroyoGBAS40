@@ -36,7 +36,7 @@ public final class GbaVideo {
     }
    }
    int obj=objPixel(x,y,win);
-   if(obj>=0){int op=obj>>>24,oc=obj&0xffffff;if(op<prio||(op==prio&&layer==5)){secondColor=best;secondPrio=prio;secondId=layer;best=oc;prio=op;layer=4;}else if(op<secondPrio){secondColor=oc;secondPrio=op;secondId=4;}}
+   if(obj>=0){int op=obj>>>24,oc=obj&0xffffff;if(op<prio||(op==prio&&layer==5)){secondColor=best;secondPrio=prio;secondId=layer;best=0xff000000|oc;prio=op;layer=4;}else if(op<secondPrio){secondColor=oc;secondPrio=op;secondId=4;}}
    top[y*WIDTH+x]=best;second[y*WIDTH+x]=secondColor;topLayer[y*WIDTH+x]=layer;secondLayer[y*WIDTH+x]=secondId;
    pixels[y*WIDTH+x]=applyEffects(best,secondColor,layer,secondId,win);
   }
