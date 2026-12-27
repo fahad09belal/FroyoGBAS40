@@ -2,6 +2,7 @@ name: Build and test
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
 jobs:
@@ -12,12 +13,33 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '8'
+          java-version: '21'
           cache: maven
       - name: Compile and run core tests
         run: mvn --batch-mode clean test package
-      - name: Upload compile-check JAR
+      - name: Build CLDC 1.1 / MIDP 2.0 handset JAR
+        run: sh tools/build-device.sh
+      - name: Upload handset JAR and JAD
         uses: actions/upload-artifact@v4
         with:
-          name: froyo-gba-java-me-compile-check
-          path: target/froyo-gba-s40-0.2.0.jar
+          name: FroyoGBA-S40-CLDC-MIDP
+          path: |
+            build/device/FroyoGBA.jar
+            build/device/FroyoGBA.jad
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: compile-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FroyoGBA-S40-CLDC-MIDP
+          path: release
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/FroyoGBA.jar
+            release/FroyoGBA.jad
