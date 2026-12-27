@@ -32,6 +32,10 @@ public final class GbaCoreTest {
   mem.setIo16(0x0b8,1);mem.setIo16(0x0ba,0x8000);
   timing.advanceCycles(1);assertEquals(0x5aa5,mem.read16(0x03000000));
  }
+ @Test public void skippedRenderStillAdvancesMachine(){
+  GbaMachine machine=new GbaMachine();machine.loadRom(new byte[192]);
+  assertNull(machine.step(false));assertNotNull(machine.step(true));
+ }
  @Test public void sramCanBeExportedAndRestored(){
   GbaMemory a=new GbaMemory(new GbaInput());a.write8(0x0e000123,0x5a);byte[] saved=new byte[32768];a.copySram(saved);
   GbaMemory b=new GbaMemory(new GbaInput());b.loadSram(saved);assertEquals(0x5a,b.read8(0x0e000123));
