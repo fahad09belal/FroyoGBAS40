@@ -11,7 +11,7 @@ public final class GbaCoreTest {
  @Test public void videoHalfwordAndTilePixel(){
   GbaMemory mem=new GbaMemory(new GbaInput());mem.writeIo16(0,0x0100);mem.writeIo16(8,0x0100);
   mem.write16(0x05000002,0x001f);mem.write16(0x06000000,0x0001);mem.write16(0x06000800,0);
-  GbaVideo video=new GbaVideo(mem);assertEquals(0xfff80000,video.renderFrame()[0]);
+  assertEquals(0xfff80000,new GbaVideo(mem).renderFrame()[0]);
  }
  @Test public void spriteLayerRendersWhenObjIsEnabled(){
   GbaMemory mem=new GbaMemory(new GbaInput());mem.writeIo16(0,0x1000);
@@ -27,14 +27,21 @@ public final class GbaCoreTest {
  @Test public void immediateDmaCopiesHalfword(){
   GbaMemory mem=new GbaMemory(new GbaInput());GbaTiming timing=new GbaTiming(mem);
   mem.write16(0x02000000,0x5aa5);
-  mem.setIo16(0x0b0,0x0000);mem.setIo16(0x0b2,0x0200);
-  mem.setIo16(0x0b4,0x0000);mem.setIo16(0x0b6,0x0300);
+  mem.setIo16(0x0b0,0);mem.setIo16(0x0b2,0x0200);mem.setIo16(0x0b4,0);mem.setIo16(0x0b6,0x0300);
   mem.setIo16(0x0b8,1);mem.setIo16(0x0ba,0x8000);
   timing.advanceCycles(1);assertEquals(0x5aa5,mem.read16(0x03000000));
  }
  @Test public void skippedRenderStillAdvancesMachine(){
   GbaMachine machine=new GbaMachine();machine.loadRom(new byte[192]);
   assertNull(machine.step(false));assertNotNull(machine.step(true));
+ }
+ @Test public void saveTypeDetectionRecognizesSram(){
+  byte[] rom=new byte[256];byte[] marker="SRAM_V".getBytes();System.arraycopy(marker,0,rom,0xa0,marker.length);
+  GbaMachine machine=new GbaMachine();machine.loadRom(rom);assertTrue(machine.hasSramSave());assertTrue(machine.saveKey().startsWith("FGBA_"));
+ }
+ @Test public void saveTypeDetectionDoesNotPretendEepromIsSram(){
+  byte[] rom=new byte[256];byte[] marker="EEPROM_V".getBytes();System.arraycopy(marker,0,rom,0xa0,marker.length);
+  GbaMachine machine=new GbaMachine();machine.loadRom(rom);assertFalse(machine.hasSramSave());
  }
  @Test public void sramCanBeExportedAndRestored(){
   GbaMemory a=new GbaMemory(new GbaInput());a.write8(0x0e000123,0x5a);byte[] saved=new byte[32768];a.copySram(saved);
