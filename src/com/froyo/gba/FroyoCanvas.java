@@ -221,35 +221,48 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                 else{String p=parentUrl(browserDirectory);if(p==null)showStorageRoots();else showDirectory(p);}
                 return;
             }
-            if(c!=List.SELECT_COMMAND && c!=openBrowserCommand && c.getCommandType()!=Command.ITEM && c.getCommandType()!=Command.OK)return;
+            // Do not depend on a particular MIDP List command identity/type.
+            // Some Series 40 runtimes dispatch the implicit select and softkey
+            // Open command differently; any non-Back command opens the current row.
             int index=browserList.getSelectedIndex();
-            if(index<0||index>=browserUrls.size())return;
+            if(index<0||index>=browserUrls.size()){
+                showBrowserMessage("Select a file or folder first");
+                return;
+            }
             String url=(String)browserUrls.elementAt(index);
             boolean dir=((Boolean)browserDirectories.elementAt(index)).booleanValue();
-            if(dir){if(url==null)showStorageRoots();else showDirectory(url);}
-            else if(url.toLowerCase().endsWith(".gba")){
-                try{
-                    loadRom(url);
-                    status="Loaded: "+url.substring(url.lastIndexOf('/')+1);
-                    screen=GAME;paused=false;
-                    Display.getDisplay(owner).setCurrent(this);
-                    synchronized(this){if(loopThread==null){running=true;loopThread=new Thread(this);loopThread.start();}notifyAll();}
-                    repaint();
-                }catch(Throwable e){
-                    status="ROM load failed: "+e.toString();
-                    screen=MENU;
-                    Alert alert=new Alert("ROM load failed",status,null,AlertType.ERROR);
-                    alert.setTimeout(Alert.FOREVER);
-                    alert.setCommandListener(this);
-                    Display.getDisplay(owner).setCurrent(alert,this);
-                    repaint();
+            if(dir){
+                if(url==null)showStorageRoots();else showDirectory(url);
+                return;
+            }
+            if(url==null || !url.toLowerCase().endsWith(".gba")){
+                showBrowserMessage("Not a GBA ROM: "+browserList.getString(index));
+                return;
+            }
+            try{
+                status="Opening "+browserList.getString(index)+"...";
+                showBrowserMessage(status);
+                loadRom(url);
+                status="Loaded "+browserList.getString(index)+" ("+machine.romSize()+" bytes)";
+                screen=GAME;paused=false;
+                Display.getDisplay(owner).setCurrent(this);
+                synchronized(this){
+                    if(loopThread==null){running=true;loopThread=new Thread(this);loopThread.start();}
+                    notifyAll();
                 }
-            }else{
-                status="Select a .gba ROM file";repaint();
+                repaint();
+            }catch(Throwable e){
+                status="ROM load failed: "+e.toString();
+                showBrowserMessage(status);
             }
             return;
         }
         Display.getDisplay(owner).setCurrent(this);screen=MENU;repaint();
+    }
+    private void showBrowserMessage(String message){
+        Alert alert=new Alert("FroyoGBA",message,null,AlertType.INFO);
+        alert.setTimeout(2500);
+        Display.getDisplay(owner).setCurrent(alert,browserList);
     }
     private void loadRom(String path)throws Exception{
         if(path==null||path.length()==0)throw new Exception("No ROM selected");
