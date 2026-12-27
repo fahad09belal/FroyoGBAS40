@@ -4,6 +4,23 @@ package com.froyo.gba;
 public final class GbaBios {
  private final GbaMemory mem;
  public GbaBios(GbaMemory m){mem=m;}
+ public void initialize(int[] r){
+  for(int i=0;i<16;i++)r[i]=0;
+  r[13]=0x03007f00;
+  r[14]=0;
+  r[15]=0x08000000;
+  mem.writeIo16(0x000,0x0000);
+  mem.writeIo16(0x004,0x0000);
+  mem.writeIo16(0x006,0x0000);
+  mem.writeIo16(0x008,0x0000);mem.writeIo16(0x00a,0x0000);
+  mem.writeIo16(0x00c,0x0000);mem.writeIo16(0x00e,0x0000);
+  mem.writeIo16(0x100,0x0000);mem.writeIo16(0x104,0x0000);
+  mem.writeIo16(0x108,0x0000);mem.writeIo16(0x10c,0x0000);
+  mem.writeIo16(0x200,0x0000);mem.writeIo16(0x202,0xffff);
+  mem.writeIo16(0x204,0x0000);mem.writeIo16(0x208,0x0000);
+  mem.writeIo16(0x130,0x03ff);
+  mem.writeIo16(0x300,0x0001);
+ }
  public boolean execute(int swi,int[] r){
   switch(swi&255){
    case 0x01: mem.resetMemory(r[0]); return true;
