@@ -1,20 +1,39 @@
 package com.froyo.gba;
 
-/** GBA scanline, timer, IRQ and DMA scheduler foundation. */
+/**
+ * Scanline/timer/interrupt/DMA scheduler. CPU cycle input is currently an
+ * estimate supplied by the interpreter; exact per-opcode timings are pending.
+ */
 public final class GbaTiming {
- public static final int CYCLES_PER_LINE=1232,LINES_PER_FRAME=228,VISIBLE_LINES=160,CYCLES_PER_FRAME=280896;
+ public static final int CYCLES_PER_LINE=1232,LINES_PER_FRAME=228,VISIBLE_LINES=160,CYCLES_PER_FRAME=280896,HBLANK_START=960;
  private final GbaMemory mem; private final int[] timer=new int[4],prescale=new int[4]; private final boolean[] timerStarted=new boolean[4],dmaRan=new boolean[4];
+ private int line,lineCycles; private boolean inHblank,inVblank;
  public GbaTiming(GbaMemory m){mem=m;reset();}
- public void reset(){for(int i=0;i<4;i++){timer[i]=0;prescale[i]=0;timerStarted[i]=false;dmaRan[i]=false;}mem.setIo16(4,0);mem.setIo16(6,0);mem.setIo16(0x202,0);mem.setIo16(0x200,0);mem.setIo16(0x208,0);}
- public void runFrame(){for(int line=0;line<LINES_PER_FRAME;line++){
-  mem.setIo16(6,line);int ds=mem.readIo16(4)&~7;if(line>=VISIBLE_LINES)ds|=1;ds|=2;if(line==((ds>>>8)&255))ds|=4;mem.setIo16(4,ds);
-  if(line==VISIBLE_LINES){if((ds&8)!=0)raiseIrq(0);runDma(1);}
+ public void reset(){for(int i=0;i<4;i++){timer[i]=0;prescale[i]=0;timerStarted[i]=false;dmaRan[i]=false;}line=0;lineCycles=0;inHblank=false;inVblank=false;mem.setIo16(4,0);mem.setIo16(6,0);mem.setIo16(0x202,0);mem.setIo16(0x200,0);mem.setIo16(0x208,0);}
+ public void advanceCycles(int cycles){
+  if(cycles<0)return;
   runDma(0);
-  if((ds&0x10)!=0)raiseIrq(1);
-  if((ds&0x20)!=0&&line==((ds>>>8)&255))raiseIrq(2);
-  tickTimers(CYCLES_PER_LINE);
-  if(line<VISIBLE_LINES)runDma(2);
- }mem.setIo16(4,mem.readIo16(4)&~2);}
+  while(cycles>0){
+   int next= inHblank?CYCLES_PER_LINE-lineCycles:(line<VISIBLE_LINES?HBLANK_START-lineCycles:CYCLES_PER_LINE-lineCycles);
+   if(next<=0)next=CYCLES_PER_LINE-lineCycles;
+   int step=cycles<next?cycles:next;
+   tickTimers(step);lineCycles+=step;cycles-=step;
+   if(line<VISIBLE_LINES&&!inHblank&&lineCycles>=HBLANK_START){
+    inHblank=true;mem.setIo16(4,mem.readIo16(4)|2);runDma(2);
+    if((mem.readIo16(4)&0x10)!=0)raiseIrq(1);
+   }
+   if(lineCycles>=CYCLES_PER_LINE)nextLine();
+  }
+ }
+ private void nextLine(){
+  lineCycles=0;inHblank=false;mem.setIo16(4,mem.readIo16(4)&~2);line++;
+  if(line>=LINES_PER_FRAME){line=0;inVblank=false;mem.setIo16(4,mem.readIo16(4)&~1);}
+  if(line==VISIBLE_LINES){inVblank=true;mem.setIo16(4,mem.readIo16(4)|1);if((mem.readIo16(4)&8)!=0)raiseIrq(0);runDma(1);}
+  mem.setIo16(6,line);
+  int ds=mem.readIo16(4)&~4;int compare=(ds>>>8)&255;
+  if(line==compare){ds|=4;if((ds&0x20)!=0)raiseIrq(2);}
+  mem.setIo16(4,ds);
+ }
  private void raiseIrq(int bit){mem.setIo16(0x202,mem.readIo16(0x202)|(1<<bit));if((mem.readIo16(0x200)&(1<<bit))!=0&&(mem.readIo16(0x208)&1)!=0)mem.setIo16(0x300,1);}
  private void tickTimers(int cycles){int[] div={1,64,256,1024};for(int i=0;i<4;i++){
   int ctl=mem.readIo16(0x102+i*4);if((ctl&0x80)==0){timerStarted[i]=false;continue;}
