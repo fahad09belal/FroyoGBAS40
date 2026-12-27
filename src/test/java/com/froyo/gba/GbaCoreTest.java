@@ -2,6 +2,13 @@ package com.froyo.gba;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public final class GbaCoreTest {
+ @Test public void cpuFetchesAndExecutesCartridgeInstruction(){
+  byte[] rom=new byte[256];
+  rom[0]=(byte)0x2a;rom[1]=0x00;rom[2]=(byte)0xa0;rom[3]=(byte)0xe3;
+  GbaMemory mem=new GbaMemory(new GbaInput());mem.loadRom(rom);
+  Arm7Cpu cpu=new Arm7Cpu(mem);cpu.runInstructions(1);
+  assertEquals(42,cpu.register(0));
+ }
  @Test public void cpuStartsCartridgeInSystemModeWithStack(){
   GbaMemory mem=new GbaMemory(new GbaInput());mem.loadRom(new byte[256]);
   Arm7Cpu cpu=new Arm7Cpu(mem);
