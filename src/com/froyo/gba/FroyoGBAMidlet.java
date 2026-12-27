@@ -1,14 +1,16 @@
 package com.froyo.gba;
-
 import javax.microedition.midlet.MIDlet;
 import javax.microedition.lcdui.Display;
-
 /** Java ME application entry point. */
 public final class FroyoGBAMidlet extends MIDlet {
     private FroyoCanvas canvas;
     private GbaMachine machine;
     public void startApp() {
-        if(machine==null) machine=new GbaMachine();
+        if(machine==null) {
+            machine=new GbaMachine();
+            byte[] rom=RomLoader.loadBundled(this);
+            if(rom!=null) try { machine.loadRom(rom); } catch(Exception ignored) { }
+        }
         if(canvas==null) canvas=new FroyoCanvas(machine);
         Display.getDisplay(this).setCurrent(canvas);
         canvas.start();
