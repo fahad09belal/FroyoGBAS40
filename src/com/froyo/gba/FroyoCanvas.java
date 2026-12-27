@@ -26,6 +26,7 @@ public final class FroyoCanvas extends Canvas implements Runnable {
     }
     public void run() {
         while(running) {
+            long frameStart=System.currentTimeMillis();
             if(paused) {
                 synchronized(this) { try { wait(100); } catch(InterruptedException e) { } }
                 continue;
@@ -44,7 +45,9 @@ public final class FroyoCanvas extends Canvas implements Runnable {
             }
             frameCounter++;
             if((frameCounter&1)==0) { repaint(); serviceRepaints(); }
-            try { Thread.sleep(17); } catch(InterruptedException e) { }
+            long elapsed=System.currentTimeMillis()-frameStart;
+            long delay=17-elapsed;
+            if(delay>0)try { Thread.sleep(delay); } catch(InterruptedException e) { }
         }
     }
     protected void paint(Graphics g) {
