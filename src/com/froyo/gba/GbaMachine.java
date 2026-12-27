@@ -8,7 +8,7 @@ public final class GbaMachine {
  private final Arm7Cpu cpu=new Arm7Cpu(memory);
  private final GbaTiming timing=new GbaTiming(memory);
  private boolean loaded;
- public void loadRom(byte[] rom){memory.loadRom(rom);cpu.reset();timing.reset();loaded=true;}
+ public void loadRom(byte[] rom){memory.loadRom(rom);memory.resetForBoot();cpu.reset();timing.reset();loaded=true;}
  public boolean isLoaded(){return loaded;} public GbaInput input(){return input;}
  public int[] frame(){return step(true);}
  /** CPU/timers always advance; render=false skips only PPU drawing work. */
