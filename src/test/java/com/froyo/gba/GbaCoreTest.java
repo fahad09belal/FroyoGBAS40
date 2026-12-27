@@ -13,6 +13,25 @@ public final class GbaCoreTest {
   mem.write16(0x05000002,0x001f);mem.write16(0x06000000,0x0001);mem.write16(0x06000800,0);
   GbaVideo video=new GbaVideo(mem);assertEquals(0xfff80000,video.renderFrame()[0]);
  }
+ @Test public void spriteLayerRendersWhenObjIsEnabled(){
+  GbaMemory mem=new GbaMemory(new GbaInput());mem.writeIo16(0,0x1000);
+  mem.write16(0x05000202,0x001f);mem.write16(0x06010000,0x0001);
+  mem.write16(0x07000000,0);mem.write16(0x07000002,0);mem.write16(0x07000004,0);
+  assertEquals(0xfff80000,new GbaVideo(mem).renderFrame()[0]);
+ }
+ @Test public void timerOverflowRaisesPendingInterrupt(){
+  GbaMemory mem=new GbaMemory(new GbaInput());GbaTiming timing=new GbaTiming(mem);
+  mem.setIo16(0x100,0xfffe);mem.writeIo16(0x102,0xc0);mem.setIo16(0x200,8);mem.setIo16(0x208,1);
+  timing.advanceCycles(2);assertEquals(8,mem.readIo16(0x202)&8);
+ }
+ @Test public void immediateDmaCopiesHalfword(){
+  GbaMemory mem=new GbaMemory(new GbaInput());GbaTiming timing=new GbaTiming(mem);
+  mem.write16(0x02000000,0x5aa5);
+  mem.setIo16(0x0b0,0x0000);mem.setIo16(0x0b2,0x0200);
+  mem.setIo16(0x0b4,0x0000);mem.setIo16(0x0b6,0x0300);
+  mem.setIo16(0x0b8,1);mem.setIo16(0x0ba,0x8000);
+  timing.advanceCycles(1);assertEquals(0x5aa5,mem.read16(0x03000000));
+ }
  @Test public void sramCanBeExportedAndRestored(){
   GbaMemory a=new GbaMemory(new GbaInput());a.write8(0x0e000123,0x5a);byte[] saved=new byte[32768];a.copySram(saved);
   GbaMemory b=new GbaMemory(new GbaInput());b.loadSram(saved);assertEquals(0x5a,b.read8(0x0e000123));
