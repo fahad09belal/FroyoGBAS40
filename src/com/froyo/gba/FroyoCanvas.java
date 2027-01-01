@@ -294,21 +294,22 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             if(size<192)throw new Exception("File is too small to be a GBA ROM");
             if(size>16L*1024L*1024L)throw new Exception("ROM is larger than the current 16 MiB memory limit");
             in=c.openInputStream();
-            byte[] data=new byte[256*1024];int used=0,n;
-            while(true){
-                if(used==data.length){
-                    if(data.length>=16*1024*1024)throw new Exception("ROM exceeds 16 MiB memory limit");
-                    byte[] bigger=new byte[data.length*2];
-                    System.arraycopy(data,0,bigger,0,used);data=bigger;
-                }
-                n=in.read(data,used,data.length-used);
+            // Allocate once from the file size to avoid multiple full-ROM
+            // copies during loading and reduce temporary heap pressure.
+            byte[] rom=new byte[(int)size];int used=0,n;
+            while(used<rom.length){
+                n=in.read(rom,used,rom.length-used);
                 if(n<0)break;
                 if(n==0)continue;
                 used+=n;
             }
             if(used<0xc0)throw new Exception("Invalid or short GBA ROM");
-            if((data[0xb2]&255)!=0x96)throw new Exception("File is not a valid GBA ROM (header check failed)");
-            byte[] rom=new byte[used];System.arraycopy(data,0,rom,0,used);
+            if(used!=rom.length){
+                byte[] exact=new byte[used];
+                System.arraycopy(rom,0,exact,0,used);
+                rom=exact;
+            }
+            if((rom[0xb2]&255)!=0x96)throw new Exception("File is not a valid GBA ROM (header check failed)");
             machine.loadRom(rom);
             try{GbaSaveStore.load(machine);}catch(Exception saveError){
                 status="ROM loaded; save restore unavailable: "+saveError.toString();
