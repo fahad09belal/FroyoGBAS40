@@ -57,10 +57,16 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             boolean draw=(frameCounter&1)==0;
             int[] source=machine.step(draw);
             if(draw&&source!=null){
-                int w=getWidth(),h=getHeight(),outW=w<128?w:128,outH=h<160?h:160;
+                int w=getWidth(),h=getHeight();
+                int outW=w,outH=(w*2)/3;
+                if(outH>h){outH=h;outW=(h*3)/2;}
                 if(outW>0&&outH>0){
                     if(phonePixels.length!=outW*outH)phonePixels=new int[outW*outH];
-                    for(int y=0;y<outH;y++){int sy=y*160/outH;for(int x=0;x<outW;x++)phonePixels[y*outW+x]=source[sy*240+(x*240/outW)];}
+                    for(int y=0;y<outH;y++){
+                        int sy=y*160/outH;
+                        int row=y*outW;
+                        for(int x=0;x<outW;x++)phonePixels[row+x]=source[sy*240+(x*240/outW)];
+                    }
                 }
             }
             frameCounter++;
@@ -72,8 +78,10 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     protected void paint(Graphics g){
         int w=getWidth(),h=getHeight();g.setColor(0x10131a);g.fillRect(0,0,w,h);
         if(screen==GAME&&machine.isLoaded()){
-            int dw=w<128?w:128,dh=h<160?h:160;
-            if(phonePixels.length>=dw*dh)g.drawRGB(phonePixels,0,dw,(w-dw)/2,(h-dh)/2,dw,dh,false);
+            int dw=w,dh=(w*2)/3;
+            if(dh>h){dh=h;dw=(h*3)/2;}
+            if(dw>0&&dh>0&&phonePixels.length>=dw*dh)
+                g.drawRGB(phonePixels,0,dw,(w-dw)/2,(h-dh)/2,dw,dh,false);
             g.setColor(0xffffff);g.drawString("FroyoGBA",4,2,Graphics.LEFT|Graphics.TOP);
             if(showFps)g.drawString("FPS "+profiler.framesPerSecond(),4,18,Graphics.LEFT|Graphics.TOP);
             g.setColor(0xffcc55);g.drawString("0: Menu",w-4,h-4,Graphics.RIGHT|Graphics.BOTTOM);
@@ -220,7 +228,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
     }
     public void commandAction(Command c,Displayable d){
         if(d==browserList){
-            if(c.getCommandType()==Command.BACK){
+            if(c==cancelCommand||c.getCommandType()==Command.BACK){
                 if(browserAtRoots){Display.getDisplay(owner).setCurrent(this);screen=MENU;repaint();}
                 else{String p=parentUrl(browserDirectory);if(p==null)showStorageRoots();else showDirectory(p);}
                 return;
@@ -255,10 +263,7 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
                 status="ROM loaded: "+browserList.getString(index);
                 screen=GAME;paused=false;
                 Display.getDisplay(owner).setCurrent(this);
-                synchronized(this){
-                    if(loopThread==null){running=true;loopThread=new Thread(this);loopThread.start();}
-                    notifyAll();
-                }
+                start();
                 repaint();
             }catch(Exception e){
                 status="ROM load failed: "+e.toString();
@@ -304,7 +309,10 @@ public final class FroyoCanvas extends Canvas implements Runnable, CommandListen
             if(used<0xc0)throw new Exception("Invalid or short GBA ROM");
             if((data[0xb2]&255)!=0x96)throw new Exception("File is not a valid GBA ROM (header check failed)");
             byte[] rom=new byte[used];System.arraycopy(data,0,rom,0,used);
-            machine.loadRom(rom);GbaSaveStore.load(machine);
+            machine.loadRom(rom);
+            try{GbaSaveStore.load(machine);}catch(Exception saveError){
+                status="ROM loaded; save restore unavailable: "+saveError.toString();
+            }
         }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(c!=null)try{c.close();}catch(Exception ignored){}}
     }
 }
