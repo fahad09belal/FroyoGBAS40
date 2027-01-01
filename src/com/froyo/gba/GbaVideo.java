@@ -9,7 +9,6 @@ public final class GbaVideo {
  public static final int WIDTH=240,HEIGHT=160;
  private final GbaMemory mem;
  private final int[] pixels=new int[WIDTH*HEIGHT];
- private final int[] top=new int[WIDTH*HEIGHT], second=new int[WIDTH*HEIGHT], topLayer=new int[WIDTH*HEIGHT], secondLayer=new int[WIDTH*HEIGHT];
  private int dispcnt,mode;
  private static final int[] SIZE_W={8,16,32,64};
  private static final int[] OBJ_W={16,32,32,64},OBJ_H={8,8,16,32};
@@ -37,7 +36,6 @@ public final class GbaVideo {
    }
    int obj=objPixel(x,y,win);
    if(obj>=0){int op=obj>>>24,oc=obj&0xffffff;if(op<prio||(op==prio&&layer==5)){secondColor=best;secondPrio=prio;secondId=layer;best=0xff000000|oc;prio=op;layer=4;}else if(op<secondPrio){secondColor=oc;secondPrio=op;secondId=4;}}
-   top[y*WIDTH+x]=best;second[y*WIDTH+x]=secondColor;topLayer[y*WIDTH+x]=layer;secondLayer[y*WIDTH+x]=secondId;
    pixels[y*WIDTH+x]=applyEffects(best,secondColor,layer,secondId,win);
   }
  }
